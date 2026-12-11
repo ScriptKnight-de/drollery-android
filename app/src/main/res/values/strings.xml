@@ -120,4 +120,26 @@
     <string name="fact_file">File</string>
     <string name="show_all">Show all</string>
     <string name="show_less">Show less</string>
+    <string name="save_link">Save link</string>
+    <string name="save_selected">Save %1$d selected</string>
+    <string name="on_this_page">On this page</string>
+    <string name="looking">Looking for pictures and videos…</string>
+    <string name="pick_hint">Tap what you want to keep. With nothing selected, the link itself is saved and your server looks for the video or gallery.</string>
+    <string name="page_empty">No single pictures or videos found here. Save the link, and your server will try to get what is on it.</string>
+    <string name="page_unreadable">The page could not be read from this phone. You can still save the link.</string>
+    <string name="select_all">Select all</string>
+    <string name="select_none">Clear selection</string>
+    <string name="done_queued_many">%1$d sent. Drollery is downloading them</string>
+    <string name="done_queued_some">%1$d of %2$d sent</string>
+    <string name="unfit_all">This cannot be added</string>
+    <string name="unfit_some">These are left out</string>
+    <string name="unfit_type">not a picture, video or sound Drollery knows</string>
+    <string name="unfit_empty">the file is empty</string>
+    <string name="unfit_hint">Drollery takes pictures (not SVG), videos and sounds.</string>
+    <string name="more_details">Add description and people</string>
+    <string name="fewer_details">Fewer details</string>
+    <string name="enter_link_hint">Pick pictures from a page, or save a video</string>
+    <string name="paste_hint">A link, text or picture you copied</string>
+    <string name="choose_files_hint">Pictures, videos and sounds on this phone</string>
+    <string name="take_photo_hint">With the camera, straight into your library</string>
 </resources>

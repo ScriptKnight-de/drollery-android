@@ -60,6 +60,15 @@ class DrolleryTest {
         assertEquals("""["a","b"]""", patch.getJSONArray("tags").toString())
     }
 
+    @Test fun `picture addresses change with the item, so a reused number does not show a deleted picture`() {
+        answer("""{"items":[${itemJson.replace("\"id\":5", "\"id\":5,\"updated_at\":1700000000.5")}]}""")
+        answer("""{"items":[${itemJson.replace("\"id\":5", "\"id\":5,\"updated_at\":1700000099.0")}]}""")
+        val before = api.items().single()
+        val after = api.items().single()                       // a new item that got the deleted one's number
+        assertEquals("/thumb/5?v=1700000000500", before.thumbUrl)
+        assertEquals("/thumb/5?v=1700000099000", after.thumbUrl)
+    }
+
     @Test fun `the tracks of an album`() {
         answer("""{"artist":"Jesters","subtype":"audiobook","tracks":[{"id":3,"position":1,"title":"One","duration":null,"mime":"audio/mpeg","size":5,"url":"/albums/5/track/3"}]}""")
         val album = api.album(5)!!

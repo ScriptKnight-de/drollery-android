@@ -119,4 +119,26 @@
     <string name="fact_file">Datei</string>
     <string name="show_all">Alles zeigen</string>
     <string name="show_less">Weniger zeigen</string>
+    <string name="save_link">Link speichern</string>
+    <string name="save_selected">%1$d ausgewählte speichern</string>
+    <string name="on_this_page">Auf dieser Seite</string>
+    <string name="looking">Suche Bilder und Videos …</string>
+    <string name="pick_hint">Tippe an, was du behalten willst. Ist nichts ausgewählt, wird der Link selbst gespeichert, und dein Server sucht das Video oder die Galerie.</string>
+    <string name="page_empty">Hier wurden keine einzelnen Bilder oder Videos gefunden. Speichere den Link, dann versucht dein Server, den Inhalt zu holen.</string>
+    <string name="page_unreadable">Die Seite konnte vom Handy nicht gelesen werden. Den Link kannst du trotzdem speichern.</string>
+    <string name="select_all">Alle auswählen</string>
+    <string name="select_none">Auswahl aufheben</string>
+    <string name="done_queued_many">%1$d gesendet. Drollery lädt sie herunter</string>
+    <string name="done_queued_some">%1$d von %2$d gesendet</string>
+    <string name="unfit_all">Das kann nicht gespeichert werden</string>
+    <string name="unfit_some">Diese werden ausgelassen</string>
+    <string name="unfit_type">kein Bild, Video oder Ton, das Drollery kennt</string>
+    <string name="unfit_empty">die Datei ist leer</string>
+    <string name="unfit_hint">Drollery nimmt Bilder (kein SVG), Videos und Töne.</string>
+    <string name="more_details">Beschreibung und Personen ergänzen</string>
+    <string name="fewer_details">Weniger Angaben</string>
+    <string name="enter_link_hint">Bilder einer Seite auswählen oder ein Video speichern</string>
+    <string name="paste_hint">Ein kopierter Link, Text oder ein Bild</string>
+    <string name="choose_files_hint">Bilder, Videos und Töne auf diesem Handy</string>
+    <string name="take_photo_hint">Mit der Kamera direkt in deine Bibliothek</string>
 </resources>

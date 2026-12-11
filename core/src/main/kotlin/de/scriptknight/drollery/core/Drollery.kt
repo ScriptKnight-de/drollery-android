@@ -73,8 +73,9 @@ class Drollery(val base: String, private val key: String, client: OkHttpClient =
     }
 
     /** Let the server download what is behind [address]. Returns the job's id. */
-    fun addLink(address: String, details: Details = Details()): Int {
+    fun addLink(address: String, details: Details = Details(), foundOn: String = ""): Int {
         val body = JSONObject().put("url", address)
+        if (foundOn.isNotEmpty()) body.put("referer", foundOn)      // some sites only hand a file out to their own pages
         if (details.title.isNotBlank()) body.put("title", details.title.trim())
         if (details.description.isNotBlank()) body.put("description", details.description.trim())
         if (details.tags.isNotEmpty()) body.put("tags", JSONArray(details.tags))

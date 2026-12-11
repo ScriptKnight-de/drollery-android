@@ -13,6 +13,7 @@ kotlin {
 
 dependencies {
     api("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("org.jsoup:jsoup:1.17.2")          // reading the pictures and videos of a shared web page
     compileOnly("org.json:json:20240303")          // Android has org.json built in
     testImplementation("org.json:json:20240303")
     testImplementation(kotlin("test"))

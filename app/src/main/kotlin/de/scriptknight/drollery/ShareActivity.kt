@@ -35,7 +35,10 @@ class ShareActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val draft = draftFrom(this, intent)
         val api = drollery.api
-        if (draft != null && api != null) model.loadIdeas(api)
+        if (draft != null && api != null) {
+            model.loadIdeas(api)
+            model.lookInto(draft)
+        }
         setContent {
             DrolleryTheme {
                 when {

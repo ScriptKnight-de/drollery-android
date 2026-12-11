@@ -11,8 +11,11 @@ The Android app for [Drollery](https://github.com/ScriptKnight-de/Drollery), you
 
 **Share into Drollery.** Choose *Clip to Drollery* in the share sheet of any app:
 
-- a link (YouTube and most video sites): your server downloads it;
-- pictures, videos and sounds, one or many;
+- a web page: like the browser extension, the app shows the pictures, videos and sounds on it, and you pick one or
+  several. Or pick nothing and save the link, and your server downloads what is behind it (best for YouTube and other
+  video sites);
+- pictures, videos and sounds, one or many. Files Drollery cannot take (documents, SVG) are pointed out before anything
+  is sent;
 - text: saved as a card picture. In many apps you can also select text and pick *Clip to Drollery* from its menu.
 
 Add a title, description, tags and people before saving.
@@ -46,7 +49,8 @@ What the app may do follows the role of the key's owner: with a viewer's key you
 
 ## Privacy
 
-The app talks to your Drollery server and nothing else. No analytics, no accounts with anyone. The address and key are
+The app talks to your Drollery server. When you share a web page into it, your phone also loads that page and its pictures,
+so you can choose from them. No analytics, no accounts with anyone. The address and key are
 kept in the app's private storage, which is left out of Android backups. Its permissions are internet access, and what
 playing sound with the screen off needs (a foreground service and keeping the phone awake meanwhile).
 

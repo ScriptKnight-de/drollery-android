@@ -8,6 +8,24 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import de.scriptknight.drollery.ui.LocalPalette
+import de.scriptknight.drollery.ui.PrimaryButton
+import de.scriptknight.drollery.ui.sticker
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -16,10 +34,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -95,6 +111,7 @@ private fun Root() {
 }
 
 /** The ways to clip something from inside the app. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AddDialog(onDismiss: () -> Unit, onFiles: (List<Uri>) -> Unit, onText: (String) -> Unit) {
     val context = LocalContext.current
@@ -109,46 +126,62 @@ private fun AddDialog(onDismiss: () -> Unit, onFiles: (List<Uri>) -> Unit, onTex
     }
     fun say(message: Int) = Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.add)) },
-        text = {
-            Column {
-                if (typing) {
-                    OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.link_or_text)) })
-                    return@Column
+    fun paste() {
+        val data = context.getSystemService(ClipboardManager::class.java).primaryClip
+        val first = data?.takeIf { it.itemCount > 0 }?.getItemAt(0)
+        val uri = first?.uri
+        val copied = first?.text?.toString()
+        when {
+            uri?.scheme == "content" -> { onDismiss(); onFiles(listOf(uri)) }
+            !copied.isNullOrBlank() -> { onDismiss(); onText(copied) }
+            else -> say(R.string.clipboard_empty)
+        }
+    }
+    fun takePhoto() {
+        val folder = File(context.cacheDir, "camera").apply { deleteRecursively(); mkdirs() }
+        val target = FileProvider.getUriForFile(context, "${context.packageName}.files", File(folder, "photo-${System.currentTimeMillis()}.jpg"))
+        photo = target.toString()
+        try {
+            camera.launch(target)
+        } catch (e: ActivityNotFoundException) {
+            say(R.string.no_camera)
+        }
+    }
+
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.background) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 32.dp).imePadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(R.string.add), style = MaterialTheme.typography.headlineSmall)
+            if (typing) {
+                OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.link_or_text)) })
+                PrimaryButton(onClick = { onDismiss(); onText(text) }, enabled = text.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.next))
                 }
-                val wide = Modifier.fillMaxWidth()
-                TextButton(onClick = {
-                    val data = context.getSystemService(ClipboardManager::class.java).primaryClip
-                    val first = data?.takeIf { it.itemCount > 0 }?.getItemAt(0)
-                    val uri = first?.uri
-                    val copied = first?.text?.toString()
-                    when {
-                        uri?.scheme == "content" -> { onDismiss(); onFiles(listOf(uri)) }
-                        !copied.isNullOrBlank() -> { onDismiss(); onText(copied) }
-                        else -> say(R.string.clipboard_empty)
-                    }
-                }, modifier = wide) { Text(stringResource(R.string.paste)) }
-                TextButton(onClick = { pick.launch(arrayOf("image/*", "video/*", "audio/*")) }, modifier = wide) { Text(stringResource(R.string.choose_files)) }
-                TextButton(onClick = {
-                    val folder = File(context.cacheDir, "camera").apply { deleteRecursively(); mkdirs() }
-                    val target = FileProvider.getUriForFile(context, "${context.packageName}.files", File(folder, "photo-${System.currentTimeMillis()}.jpg"))
-                    photo = target.toString()
-                    try {
-                        camera.launch(target)
-                    } catch (e: ActivityNotFoundException) {
-                        say(R.string.no_camera)
-                    }
-                }, modifier = wide) { Text(stringResource(R.string.take_photo)) }
-                TextButton(onClick = { typing = true }, modifier = wide) { Text(stringResource(R.string.enter_link)) }
+            } else {
+                Way(R.drawable.ic_link, R.string.enter_link, R.string.enter_link_hint) { typing = true }
+                Way(R.drawable.ic_paste, R.string.paste, R.string.paste_hint, ::paste)
+                Way(R.drawable.ic_folder, R.string.choose_files, R.string.choose_files_hint) { pick.launch(arrayOf("image/*", "video/*", "audio/*")) }
+                Way(R.drawable.ic_camera, R.string.take_photo, R.string.take_photo_hint, ::takePhoto)
             }
-        },
-        confirmButton = {
-            if (typing) TextButton(onClick = { onDismiss(); onText(text) }, enabled = text.isNotBlank()) { Text(stringResource(R.string.next)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
+        }
+    }
+}
+
+/** One way of clipping: a picture of it, its name and what it does. */
+@Composable
+private fun Way(icon: Int, title: Int, hint: Int, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().sticker().clickable(onClick = onClick).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Icon(
+            painterResource(icon), null,
+            Modifier.size(44.dp).background(LocalPalette.current.accent, CircleShape).padding(10.dp), tint = LocalPalette.current.onAccent,
+        )
+        Column {
+            Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
 }
 
 private fun textIntent(context: Context, text: String) =

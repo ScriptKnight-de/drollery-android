@@ -63,6 +63,16 @@ internal fun album(o: JSONObject): Album {
     )
 }
 
+/**
+ * The server gives a deleted item's number to the next new one, so "/thumb/25" can mean another picture tomorrow. With the
+ * time of the last change in the address, a kept copy of a picture is only ever used for the very item it came from.
+ */
+private fun versioned(path: String?, o: JSONObject): String? {
+    if (path == null) return null
+    val stamp = (o.optDouble("updated_at", 0.0) * 1000).toLong()
+    return if (stamp > 0) "$path${if ('?' in path) '&' else '?'}v=$stamp" else path
+}
+
 internal fun item(o: JSONObject) = Item(
     id = o.getInt("id"),
     kind = o.getString("kind"),
@@ -79,7 +89,7 @@ internal fun item(o: JSONObject) = Item(
     originalName = o.text("original_name"),
     sourceUrl = o.text("source_url"),
     transcript = o.text("transcript"),
-    url = o.textOrNull("url"),
-    thumbUrl = o.textOrNull("thumb_url"),
-    cardUrl = o.textOrNull("card_url"),
+    url = versioned(o.textOrNull("url"), o),
+    thumbUrl = versioned(o.textOrNull("thumb_url"), o),
+    cardUrl = versioned(o.textOrNull("card_url"), o),
 )

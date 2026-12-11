@@ -223,7 +223,7 @@ class ScreensTest {
         val share = Intent(app, ShareActivity::class.java).setAction(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, passage)
         ActivityScenario.launch<ShareActivity>(share).use {
             waitFor("Text: saved as a card picture")
-            waitFor("People")                      // the suggestions have arrived and the layout has settled
+            waitFor("#snail")                      // the suggestions have arrived and the layout has settled
             picture("4-clip")
             tap("Save to Drollery").performSemanticsAction(SemanticsActions.OnClick)
             waitFor("Saved to Drollery")

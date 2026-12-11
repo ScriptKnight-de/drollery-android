@@ -103,7 +103,7 @@ fun VideoPicture(player: ExoPlayer, modifier: Modifier) {
 
 /** Play, a bar to jump around in, the time, and fullscreen: a strip of its own under the picture. */
 @Composable
-fun VideoControls(player: ExoPlayer, fullscreen: Boolean, onFullscreen: () -> Unit, modifier: Modifier = Modifier) {
+fun VideoControls(player: Player, fullscreen: Boolean, onFullscreen: (() -> Unit)?, modifier: Modifier = Modifier) {
     var playing by remember(player) { mutableStateOf(player.isPlaying) }
     var position by remember(player) { mutableStateOf(player.currentPosition) }
     var length by remember(player) { mutableStateOf(player.duration.coerceAtLeast(0)) }
@@ -145,11 +145,13 @@ fun VideoControls(player: ExoPlayer, fullscreen: Boolean, onFullscreen: () -> Un
             modifier = Modifier.weight(1f).semantics { contentDescription = label },
         )
         Text("${clock(position / 1000.0)} / ${clock(length / 1000.0)}", Modifier.padding(start = 8.dp), color = tint, style = MaterialTheme.typography.labelMedium)
-        IconButton(onClick = onFullscreen) {
-            Icon(
-                painterResource(if (fullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen),
-                stringResource(if (fullscreen) R.string.exit_fullscreen else R.string.fullscreen), tint = tint,
-            )
+        if (onFullscreen != null) {
+            IconButton(onClick = onFullscreen) {
+                Icon(
+                    painterResource(if (fullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen),
+                    stringResource(if (fullscreen) R.string.exit_fullscreen else R.string.fullscreen), tint = tint,
+                )
+            }
         }
     }
 }

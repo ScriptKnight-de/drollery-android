@@ -162,6 +162,7 @@ fun LibraryScreen(
     val cards = LocalContext.current.drollery.looks.look.cards
     val player = rememberRemote()                       // sounds play right from their cards
     val now = watch(player)
+    val progress = rememberProgress(player)
     Box(Modifier.fillMaxSize().wall()) {
         Column(Modifier.fillMaxSize()) {
             Header("Drollery") {
@@ -217,6 +218,7 @@ fun LibraryScreen(
                     Tile(
                         item, index, absolute,
                         playing = sound != null && now.current == sound && now.playing,
+                        loaded = sound != null && now.current == sound, progress = progress,
                         onPlay = sound?.let { url -> { player?.playOrPause(url, item.title, (item.cardUrl ?: item.thumbUrl)?.let(absolute)); Unit } },
                     ) { onOpen(item) }
                 }
@@ -233,15 +235,17 @@ private const val MOVING_GIF_BYTES = 15L * 1024 * 1024
 
 /** One card: the picture, what kind of thing it is, and its whole title. */
 @Composable
-private fun Tile(item: Item, index: Int, absolute: (String) -> String, playing: Boolean, onPlay: (() -> Unit)?, onClick: () -> Unit) {
+private fun Tile(item: Item, index: Int, absolute: (String) -> String, playing: Boolean, loaded: Boolean, progress: Float, onPlay: (() -> Unit)?, onClick: () -> Unit) {
     val palette = LocalPalette.current
     val playful = palette.style == Style.PLAYFUL
     // taped to the wall a little crooked, each its own way
     val tilt = if (playful) listOf(-1.4f, 1.1f, -0.5f, 1.6f, -1f)[index % 5] else 0f
     Box(Modifier.rotate(tilt)) {
         Column(Modifier.padding(top = if (playful) 6.dp else 0.dp).fillMaxWidth().sticker().clickable(onClick = onClick)) {
-            Box(Modifier.fillMaxWidth().aspectRatio(1f).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-                val picture = item.cardUrl ?: item.thumbUrl
+            val picture = item.cardUrl ?: item.thumbUrl
+            // a sound sits on a wash of its own colour; with a picture of its own the button is a small one over it
+            val backdrop = if (onPlay != null) soundTint(item.id, MaterialTheme.colorScheme.surfaceVariant) else MaterialTheme.colorScheme.surfaceVariant
+            Box(Modifier.fillMaxWidth().aspectRatio(1f).background(backdrop), contentAlignment = Alignment.Center) {
                 if (picture != null) AsyncImage(absolute(picture), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 // a GIF moves right here, over its still picture while it loads; very big ones stay still
                 if (item.kind == "gif" && item.url != null && item.size <= MOVING_GIF_BYTES) {
@@ -252,16 +256,12 @@ private fun Tile(item: Item, index: Int, absolute: (String) -> String, playing: 
                 }
                 if (onPlay != null) {
                     // its own button: a tap here plays, a tap anywhere else on the card opens it
-                    val label = stringResource(if (playing) R.string.pause_named else R.string.play_named, item.title)
-                    Box(
-                        Modifier.size(60.dp).clip(CircleShape).background(if (playing) palette.accent else Color(0xB3000000))
-                            .clickable(onClick = onPlay).semantics { contentDescription = label },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        val tint = if (playing) palette.onAccent else Color.White
-                        if (playing) Icon(painterResource(R.drawable.ic_pause), null, Modifier.size(34.dp), tint = tint)
-                        else Icon(Icons.Filled.PlayArrow, null, Modifier.size(38.dp), tint = tint)
-                    }
+                    SoundButton(
+                        item.id, playing, loaded, progress, palette.accent,
+                        stringResource(if (playing) R.string.pause_named else R.string.play_named, item.title),
+                        Modifier.fillMaxWidth(if (picture != null) 0.4f else 0.8f),
+                        onClick = onPlay,
+                    )
                 } else if (item.isPlayable) {
                     Icon(Icons.Filled.PlayArrow, null, Modifier.size(40.dp).background(Color(0x99000000), CircleShape).padding(6.dp), tint = Color.White)
                 }

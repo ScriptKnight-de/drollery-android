@@ -136,7 +136,7 @@ fun BoardsScreen(api: Drollery, onBack: () -> Unit, onOpen: (Int) -> Unit) {
 }
 
 /** A sound's colour, the same one the web app gives it. */
-private fun hue(id: Int): Color = Color.hsl(((id * 137.508) % 360).toFloat(), 0.75f, 0.52f)
+private fun hue(id: Int): Color = Color.hsl(soundHue(id), 0.75f, 0.52f)
 
 /** One soundboard: big buttons to play, and a mode to arrange them. */
 @Composable
@@ -145,6 +145,7 @@ fun BoardScreen(api: Drollery, id: Int, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val player = rememberRemote()
     val now = watch(player)
+    val progress = rememberProgress(player)
     var name by remember(id) { mutableStateOf("") }
     var sounds by remember(id) { mutableStateOf<List<Item>?>(null) }
     var editing by rememberSaveable(id) { mutableStateOf(false) }
@@ -196,7 +197,7 @@ fun BoardScreen(api: Drollery, id: Int, onBack: () -> Unit) {
             ) {
                 items(found, key = { it.id }) { item ->
                     val url = item.url?.let(api::absolute)
-                    Pad(item, playing = url != null && now.current == url && now.playing) {
+                    Pad(item, playing = url != null && now.current == url && now.playing, loaded = url != null && now.current == url, progress = progress) {
                         if (url != null) player?.hit(url, item.title, (item.cardUrl ?: item.thumbUrl)?.let(api::absolute))
                     }
                 }
@@ -217,20 +218,15 @@ private fun Player.hit(url: String, title: String, cover: String?) {
 }
 
 @Composable
-private fun Pad(item: Item, playing: Boolean, onHit: () -> Unit) {
+private fun Pad(item: Item, playing: Boolean, loaded: Boolean, progress: Float, onHit: () -> Unit) {
     val palette = LocalPalette.current
-    val color = hue(item.id)
     val label = stringResource(if (playing) R.string.stop_named else R.string.play_named, item.title)
     Column(
-        Modifier.fillMaxWidth().sticker(fill = color.copy(alpha = 0.18f).compositeOver(palette.panel))
-            .clickable(onClick = onHit).semantics { contentDescription = label }.padding(10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),
+        Modifier.fillMaxWidth().sticker(fill = soundTint(item.id, palette.panel, 0.18f)).padding(horizontal = 8.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.size(72.dp).clip(CircleShape).background(if (playing) palette.accent else color), contentAlignment = Alignment.Center) {
-            if (playing) Box(Modifier.size(24.dp).background(palette.onAccent))               // a stop square
-            else Icon(Icons.Filled.PlayArrow, null, Modifier.size(46.dp), tint = Color.Black)
-        }
-        Text(item.title, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge, minLines = 2, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        SoundButton(item.id, playing, loaded, progress, palette.accent, label, Modifier.fillMaxWidth(), onClick = onHit)
+        Text(item.title, Modifier.clickable(onClick = onHit), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge, minLines = 2, maxLines = 3, overflow = TextOverflow.Ellipsis)
     }
 }
 

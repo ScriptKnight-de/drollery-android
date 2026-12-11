@@ -265,6 +265,18 @@ class ScreensTest {
         }
     }
 
+    @Test fun `a sound's own page has the big button`() {
+        connect()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            onlyKind("Sounds", "Victory fanfare")
+            tap("Victory fanfare").performSemanticsAction(SemanticsActions.OnClick)
+            waitFor("Share link")
+            eventually("the page reached the service") { runCatching { press("Play Victory fanfare") }; has("Pause Victory fanfare") }
+            picture("21-sound-page")
+            assertTrue(service!!.sessions.single().player.playWhenReady)
+        }
+    }
+
     @Test fun `a GIF's card loads the moving picture, not only the still one`() {
         connect()
         val asked = Collections.synchronizedList(mutableListOf<String>())

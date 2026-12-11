@@ -5,7 +5,9 @@ import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -140,14 +143,29 @@ internal fun Player.playOrPause(url: String, title: String, cover: String?) {
     }
 }
 
-/** A single sound. */
+/** A single sound: the big button on a stage of its own colour, as on the web page, and the player's bar under it once it runs. */
 @Composable
 fun Sound(api: Drollery, item: Item) {
     val url = api.absolute(item.url ?: return)
     val player = rememberRemote()
     val now = watch(player)
+    val progress = rememberProgress(player)
+    val palette = LocalPalette.current
     val entry = remember(item) { mediaItem(url, item.title, "", "", item.cardUrl?.let(api::absolute)) }
-    NowControls(player, mine = now.queue == listOf(url)) { player?.start(listOf(entry), 0) }
+    val mine = now.queue == listOf(url)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(soundTint(item.id, MaterialTheme.colorScheme.surfaceVariant)).padding(vertical = 28.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            SoundButton(
+                item.id, playing = mine && now.playing, loaded = mine, progress = progress, accent = palette.accent,
+                label = stringResource(if (mine && now.playing) R.string.pause_named else R.string.play_named, item.title),
+                modifier = Modifier.fillMaxWidth(0.62f).widthIn(max = 240.dp),
+            ) { player?.playOrPause(url, item.title, item.cardUrl?.let(api::absolute)) }
+        }
+        if (player != null && mine) VideoControls(player, fullscreen = false, onFullscreen = null)      // jump around in it; the ring shows how far it is
+    }
 }
 
 /** The player and track list of an album or audiobook. Tracks play one after the other; a tap jumps to one. */

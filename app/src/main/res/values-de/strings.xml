@@ -76,4 +76,5 @@
     <string name="album_old_server">Aktualisiere Drollery auf deinem Server, um die Titel hier abzuspielen. Bis dahin öffne das Album im Browser.</string>
     <string name="tracks">Titel</string>
     <string name="chapters">Kapitel</string>
+    <string name="play">Abspielen</string>
 </resources>

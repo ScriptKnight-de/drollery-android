@@ -1,9 +1,11 @@
 package de.scriptknight.drollery
 
+import android.content.ComponentName
 import android.content.Intent
 import android.os.Looper
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.isSelectable
@@ -14,14 +16,18 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ActivityScenario
+import androidx.media3.session.MediaSessionService
 import androidx.test.core.app.ApplicationProvider
 import coil.Coil
 import coil.ImageLoader
 import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -87,18 +93,48 @@ class ScreensTest {
         }
     }
 
-    @Test fun `an album lists its tracks and plays the one tapped`() {
+    /** The playback service, started the way Android would when a screen binds to it. */
+    private fun startPlaybackService(): PlaybackService {
+        val service = Robolectric.buildService(PlaybackService::class.java).create().get()
+        val name = ComponentName(app, PlaybackService::class.java)
+        shadowOf(app).setComponentNameAndServiceForBindService(name, service.onBind(Intent(MediaSessionService.SERVICE_INTERFACE).setComponent(name)))
+        return service
+    }
+
+    private fun eventually(what: String, check: () -> Boolean) {
+        val end = System.currentTimeMillis() + 15_000
+        while (System.currentTimeMillis() < end) {
+            shadowOf(Looper.getMainLooper()).idle()
+            compose.mainClock.advanceTimeBy(500)
+            if (check()) return
+            Thread.sleep(50)
+        }
+        throw AssertionError("never happened: $what")
+    }
+
+    @Test fun `an album plays the tapped track, and goes on after the screen is gone`() {
         connect()
+        val service = startPlaybackService()
+        val track = { compose.onNode(hasText("March of the Snails") and isSelectable()) }
         ActivityScenario.launch(MainActivity::class.java).use {
             waitFor("Greatest Toots")
             tap("Greatest Toots").performSemanticsAction(SemanticsActions.OnClick)
             waitFor("March of the Snails")
             waitFor("The Royal Kazoo Ensemble")
-            compose.onNode(hasText("March of the Snails") and isSelectable()).assertIsNotSelected()
-            compose.onNode(hasText("March of the Snails") and isSelectable()).performSemanticsAction(SemanticsActions.OnClick)
+            eventually("the screen reached the service") { runCatching { track().assertIsEnabled() }.isSuccess }
+            track().assertIsNotSelected()                          // opening an album starts nothing
+            track().performSemanticsAction(SemanticsActions.OnClick)
+            eventually("the track is marked") { runCatching { track().assertIsSelected() }.isSuccess }
             picture("7-album")
-            compose.onNode(hasText("March of the Snails") and isSelectable()).assertIsSelected()
         }
+        shadowOf(Looper.getMainLooper()).idle()
+        val player = service.sessions.single().player            // the screen is closed now
+        assertEquals(5, player.mediaItemCount)
+        assertEquals(1, player.currentMediaItemIndex)
+        assertTrue(player.playWhenReady)
+        assertEquals("March of the Snails", player.mediaMetadata.title.toString())
+        assertEquals("The Royal Kazoo Ensemble", player.mediaMetadata.artist.toString())
+        service.onDestroy()
     }
 
     @Test fun `a shared text is saved to the library`() {

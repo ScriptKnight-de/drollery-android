@@ -43,6 +43,7 @@ class DrolleryApp : Application(), ImageLoaderFactory {
     }
 
     fun disconnect() {
+        stopService(android.content.Intent(this, PlaybackService::class.java))      // nothing keeps playing from a server we left
         coil.Coil.imageLoader(this).memoryCache?.clear()
         settings.clear()
         cached = null

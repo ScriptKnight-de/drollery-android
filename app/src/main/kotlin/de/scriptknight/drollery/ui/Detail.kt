@@ -3,11 +3,7 @@ package de.scriptknight.drollery.ui
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.aspectRatio
@@ -41,9 +37,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -51,6 +44,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
@@ -58,7 +53,6 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import de.scriptknight.drollery.R
-import de.scriptknight.drollery.core.Album
 import de.scriptknight.drollery.core.Drollery
 import de.scriptknight.drollery.core.Item
 import de.scriptknight.drollery.core.parseTags
@@ -110,11 +104,12 @@ fun DetailScreen(id: Int, api: Drollery, onBack: () -> Unit, onChanged: () -> Un
             val shape = if (it.width != null && it.height != null && it.height!! > 0) (it.width!!.toFloat() / it.height!!).coerceIn(0.6f, 2.4f) else 1.6f
             when {
                 it.isPicture && it.url != null -> AsyncImage(api.absolute(it.url!!), it.title, Modifier.fillMaxWidth().aspectRatio(shape), contentScale = ContentScale.Fit)
-                it.isPlayable && it.url != null -> Player(api, api.absolute(it.url!!), if (it.kind == "audio") Modifier.fillMaxWidth().height(160.dp) else Modifier.fillMaxWidth().aspectRatio(shape))
+                it.kind == "audio" -> Sound(api, it)
+                it.isPlayable && it.url != null -> Video(api, api.absolute(it.url!!), Modifier.fillMaxWidth().aspectRatio(shape))
                 // an album's cover stays small, so the player and the tracks are on the first screen
                 it.cardUrl != null -> AsyncImage(api.absolute(it.cardUrl!!), it.title, Modifier.fillMaxWidth().then(if (it.kind == "album") Modifier.height(200.dp) else Modifier.aspectRatio(1f)), contentScale = ContentScale.Fit)
             }
-            if (it.kind == "album") AlbumTracks(api, it.id)
+            if (it.kind == "album") AlbumTracks(api, it)
 
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (busy.isNotBlank()) Text(busy)
@@ -205,113 +200,29 @@ private fun Section(heading: String, text: String) {
     }
 }
 
-/** Video and sound, streamed from the server with the key. */
-@Composable
-private fun Player(api: Drollery, url: String, modifier: Modifier) {
-    Controls(rememberPlayer(api, listOf(url)), modifier)
-}
-
 /**
- * A player for these files, one after the other, streamed with the key. It stops when the app goes to the background and
- * is thrown away with the screen.
+ * A video or film, streamed from the server with the key. Unlike sound (see Audio.kt) it stops when the app is left, and
+ * it takes the audio focus, so whatever plays in the background pauses for it.
  */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)      // the HTTP data source is still marked unstable
 @Composable
-private fun rememberPlayer(api: Drollery, urls: List<String>): ExoPlayer {
+private fun Video(api: Drollery, url: String, modifier: Modifier) {
     val context = LocalContext.current
-    val player = remember(urls) {
-        ExoPlayer.Builder(context).setMediaSourceFactory(DefaultMediaSourceFactory(OkHttpDataSource.Factory(api.http))).build().apply {
-            setMediaItems(urls.map { MediaItem.fromUri(it) })
-            prepare()
-        }
+    val player = remember(url) {
+        ExoPlayer.Builder(context)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(OkHttpDataSource.Factory(api.http)))
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
+            .setHandleAudioBecomingNoisy(true)
+            .build().apply {
+                setMediaItem(MediaItem.fromUri(url))
+                prepare()
+            }
     }
     DisposableEffect(player) { onDispose { player.release() } }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { player.pause() }
-    return player
-}
-
-@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-@Composable
-private fun Controls(player: ExoPlayer, modifier: Modifier) {
     AndroidView(
         factory = { PlayerView(it).apply { controllerShowTimeoutMs = 0; controllerHideOnTouch = false } },
         update = { it.player = player },
         modifier = modifier,
     )
-}
-
-/** The player and track list of an album or audiobook. Tracks play one after the other; a tap jumps to one. */
-@Composable
-private fun AlbumTracks(api: Drollery, id: Int) {
-    val context = LocalContext.current
-    var album by remember(id) { mutableStateOf<Album?>(null) }
-    var problem by remember(id) { mutableStateOf("") }
-    var attempt by remember(id) { mutableStateOf(0) }
-
-    LaunchedEffect(id, attempt) {
-        problem = ""
-        runCatching { withContext(Dispatchers.IO) { api.album(id) } }
-            .onSuccess { if (it == null) problem = context.getString(R.string.album_old_server) else album = it }
-            .onFailure { problem = context.explain(it) }
-    }
-
-    if (problem.isNotEmpty()) {
-        Column(Modifier.padding(16.dp)) {
-            Text(problem, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            TextButton(onClick = { attempt++ }) { Text(stringResource(R.string.retry)) }
-        }
-    }
-    val found = album ?: return
-    if (found.tracks.isEmpty()) return
-
-    val player = rememberPlayer(api, remember(found) { found.tracks.map { api.absolute(it.url) } })
-    var current by remember(player) { mutableStateOf(0) }
-    var started by remember(player) { mutableStateOf(false) }
-    DisposableEffect(player) {
-        val listener = object : androidx.media3.common.Player.Listener {
-            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                current = player.currentMediaItemIndex
-            }
-            override fun onIsPlayingChanged(isPlaying: Boolean) {
-                if (isPlaying) started = true
-            }
-        }
-        player.addListener(listener)
-        onDispose { player.removeListener(listener) }
-    }
-
-    Controls(player, Modifier.fillMaxWidth().height(160.dp))
-    Column(Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
-        Text(
-            stringResource(if (found.audiobook) R.string.chapters else R.string.tracks) + if (found.artist.isNotEmpty()) " \u00b7 ${found.artist}" else "",
-            Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.titleMedium,
-        )
-        found.tracks.forEachIndexed { index, track ->
-            val active = index == current && (started || index > 0)
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                    .background(if (active) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
-                    .selectable(selected = active) {
-                        current = index
-                        started = true
-                        player.seekTo(index, 0)
-                        player.play()
-                    }
-                    .padding(horizontal = 8.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text("${track.position}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(track.title, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                track.duration?.let { Text(clock(it), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            }
-        }
-    }
-}
-
-/** 72 -> "1:12", 3725 -> "1:02:05". */
-internal fun clock(seconds: Double): String {
-    val total = seconds.toInt()
-    val h = total / 3600
-    val rest = "%02d".format(total % 60)
-    return if (h > 0) "$h:%02d:$rest".format(total % 3600 / 60) else "${total / 60}:$rest"
 }

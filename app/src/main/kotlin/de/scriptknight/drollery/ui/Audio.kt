@@ -1,0 +1,205 @@
+package de.scriptknight.drollery.ui
+
+import android.content.ComponentName
+import android.net.Uri
+import androidx.annotation.OptIn
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import androidx.media3.ui.PlayerView
+import de.scriptknight.drollery.PlaybackService
+import de.scriptknight.drollery.R
+import de.scriptknight.drollery.core.Album
+import de.scriptknight.drollery.core.Drollery
+import de.scriptknight.drollery.core.Item
+import de.scriptknight.drollery.explain
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** The remote control of the playback service, or null until it has answered. Leaving the screen does not stop the sound. */
+@Composable
+private fun rememberRemote(): Player? {
+    val context = LocalContext.current
+    var remote by remember { mutableStateOf<Player?>(null) }
+    DisposableEffect(Unit) {
+        val connecting = MediaController.Builder(context, SessionToken(context, ComponentName(context, PlaybackService::class.java))).buildAsync()
+        connecting.addListener({ if (!connecting.isCancelled) remote = runCatching { connecting.get() }.getOrNull() }, ContextCompat.getMainExecutor(context))
+        onDispose {
+            remote = null
+            MediaController.releaseFuture(connecting)
+        }
+    }
+    return remote
+}
+
+/** What the service is playing right now. */
+private data class Now(val queue: List<String>, val index: Int)
+
+private fun Player.now() = Now((0 until mediaItemCount).map { getMediaItemAt(it).mediaId }, currentMediaItemIndex)
+
+@Composable
+private fun watch(player: Player?): Now {
+    var now by remember(player) { mutableStateOf(player?.now() ?: Now(emptyList(), 0)) }
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onEvents(source: Player, events: Player.Events) {
+                now = source.now()
+            }
+        }
+        player?.addListener(listener)
+        onDispose { player?.removeListener(listener) }
+    }
+    return now
+}
+
+private fun mediaItem(url: String, title: String, artist: String, album: String, cover: String?) = MediaItem.Builder()
+    .setMediaId(url)
+    .setUri(url)
+    .setMediaMetadata(
+        MediaMetadata.Builder().setTitle(title).setArtist(artist.ifEmpty { null }).setAlbumTitle(album.ifEmpty { null })
+            .setArtworkUri(cover?.let { Uri.parse(it) }).build(),
+    )
+    .build()
+
+private fun Player.start(items: List<MediaItem>, index: Int) {
+    setMediaItems(items, index, 0)
+    prepare()
+    play()
+}
+
+/** The controls when the service is playing this, else a button that makes it. Opening a screen interrupts nothing. */
+@OptIn(UnstableApi::class)
+@Composable
+private fun NowControls(player: Player?, mine: Boolean, onPlay: () -> Unit) {
+    if (player != null && mine) {
+        AndroidView(
+            factory = { PlayerView(it).apply { controllerShowTimeoutMs = 0; controllerHideOnTouch = false } },
+            update = {
+                it.player = player
+                it.showController()          // not shown by itself when the sound is already playing, which leaves a black box
+            },
+            onRelease = { it.player = null },
+            modifier = Modifier.fillMaxWidth().height(160.dp),
+        )
+    } else {
+        Button(onClick = onPlay, enabled = player != null, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Icon(Icons.Filled.PlayArrow, null)
+            Text(stringResource(R.string.play))
+        }
+    }
+}
+
+/** A single sound. */
+@Composable
+fun Sound(api: Drollery, item: Item) {
+    val url = api.absolute(item.url ?: return)
+    val player = rememberRemote()
+    val now = watch(player)
+    val entry = remember(item) { mediaItem(url, item.title, "", "", item.cardUrl?.let(api::absolute)) }
+    NowControls(player, mine = now.queue == listOf(url)) { player?.start(listOf(entry), 0) }
+}
+
+/** The player and track list of an album or audiobook. Tracks play one after the other; a tap jumps to one. */
+@Composable
+fun AlbumTracks(api: Drollery, item: Item) {
+    val context = LocalContext.current
+    var album by remember(item.id) { mutableStateOf<Album?>(null) }
+    var problem by remember(item.id) { mutableStateOf("") }
+    var attempt by remember(item.id) { mutableStateOf(0) }
+
+    LaunchedEffect(item.id, attempt) {
+        problem = ""
+        runCatching { withContext(Dispatchers.IO) { api.album(item.id) } }
+            .onSuccess { if (it == null) problem = context.getString(R.string.album_old_server) else album = it }
+            .onFailure { problem = context.explain(it) }
+    }
+
+    if (problem.isNotEmpty()) {
+        Column(Modifier.padding(16.dp)) {
+            Text(problem, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TextButton(onClick = { attempt++ }) { Text(stringResource(R.string.retry)) }
+        }
+    }
+    val found = album ?: return
+    if (found.tracks.isEmpty()) return
+
+    val queue = remember(found) {
+        found.tracks.map { mediaItem(api.absolute(it.url), it.title, found.artist, item.title, item.cardUrl?.let(api::absolute)) }
+    }
+    val player = rememberRemote()
+    val now = watch(player)
+    val mine = now.queue == queue.map { it.mediaId }
+
+    NowControls(player, mine) { player?.start(queue, 0) }
+    Column(Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
+        Text(
+            stringResource(if (found.audiobook) R.string.chapters else R.string.tracks) + if (found.artist.isNotEmpty()) " · ${found.artist}" else "",
+            Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.titleMedium,
+        )
+        found.tracks.forEachIndexed { index, track ->
+            val active = mine && index == now.index
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                    .background(if (active) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+                    .selectable(selected = active, enabled = player != null) {
+                        val remote = player ?: return@selectable
+                        if (mine) {
+                            remote.seekTo(index, 0)
+                            remote.play()
+                        } else {
+                            remote.start(queue, index)
+                        }
+                    }
+                    .padding(horizontal = 8.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text("${track.position}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(track.title, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                track.duration?.let { Text(clock(it), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+        }
+    }
+}
+
+/** 72 -> "1:12", 3725 -> "1:02:05". */
+internal fun clock(seconds: Double): String {
+    val total = seconds.toInt()
+    val h = total / 3600
+    val rest = "%02d".format(total % 60)
+    return if (h > 0) "$h:%02d:$rest".format(total % 3600 / 60) else "${total / 60}:$rest"
+}

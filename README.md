@@ -21,7 +21,9 @@ Add a title, description, tags and people before saving.
 to a messenger, create a **share link**, edit, delete, or open it in the browser.
 
 **Albums and audiobooks** play track after track; tap one to jump to it. This needs Drollery 0.26 or newer on the server.
-Playback pauses when you leave the app.
+**Sound plays in the background:** albums, audiobooks and sounds go on when you leave the app or lock the phone, with
+controls and cover on the lock screen, in the notification and on your headset. It pauses for calls and when you unplug
+headphones. Videos pause when you leave.
 
 **Clip from inside the app.** The **+** button: paste from the clipboard, choose files, take a photo, or type a link.
 
@@ -39,7 +41,8 @@ What the app may do follows the role of the key's owner: with a viewer's key you
 ## Privacy
 
 The app talks to your Drollery server and nothing else. No analytics, no accounts with anyone. The address and key are
-kept in the app's private storage, which is left out of Android backups. The only permission is internet access.
+kept in the app's private storage, which is left out of Android backups. Its permissions are internet access, and what
+playing sound with the screen off needs (a foreground service and keeping the phone awake meanwhile).
 
 ## Build
 
@@ -63,6 +66,7 @@ library: they add items and remove them again. The app tests also write pictures
 core/   plain Kotlin, no Android: the HTTP API, reading shared text, the server address rules
 app/    Jetpack Compose
           MainActivity     setup, library, one item
+          PlaybackService  plays sound independently of any screen (Media3 media session)
           ShareActivity    everything that is saved goes through here, shared from outside or picked inside the app
 ```
 

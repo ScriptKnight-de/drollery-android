@@ -36,6 +36,7 @@ import de.scriptknight.drollery.ui.DetailScreen
 import de.scriptknight.drollery.ui.DrolleryTheme
 import de.scriptknight.drollery.ui.LibraryModel
 import de.scriptknight.drollery.ui.LibraryScreen
+import de.scriptknight.drollery.ui.SettingsScreen
 import de.scriptknight.drollery.ui.SetupScreen
 import java.io.File
 
@@ -60,7 +61,7 @@ private fun Root() {
 
     val api = if (connected) context.drollery.api else null
     if (api == null) {
-        SetupScreen(onConnected = { connected = true; screen = LIBRARY }, onBack = null, onDisconnected = {})
+        SetupScreen(onConnected = { connected = true; screen = LIBRARY })
         return
     }
     LaunchedEffect(api) {
@@ -82,9 +83,9 @@ private fun Root() {
             library, api::absolute, { context.explain(it) },
             onOpen = { screen = it.id }, onAdd = { adding = true }, onSettings = { screen = SETTINGS }, grid = grid,
         )
-        SETTINGS -> SetupScreen(
-            onConnected = { screen = LIBRARY },
+        SETTINGS -> SettingsScreen(
             onBack = { screen = LIBRARY },
+            onConnected = { screen = LIBRARY },
             onDisconnected = { library.forget(); connected = false },
         )
         else -> DetailScreen(screen, api, onBack = { screen = LIBRARY }, onChanged = { library.reload() })

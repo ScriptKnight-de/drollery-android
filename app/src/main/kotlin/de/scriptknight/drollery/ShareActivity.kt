@@ -7,15 +7,10 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.Button
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -26,6 +21,11 @@ import de.scriptknight.drollery.ui.ClipModel
 import de.scriptknight.drollery.ui.ClipScreen
 import de.scriptknight.drollery.ui.Draft
 import de.scriptknight.drollery.ui.DrolleryTheme
+import de.scriptknight.drollery.ui.Header
+import de.scriptknight.drollery.ui.Panel
+import de.scriptknight.drollery.ui.PrimaryButton
+import de.scriptknight.drollery.ui.SecondaryButton
+import de.scriptknight.drollery.ui.wall
 
 /** Everything that goes into the library goes through here: shared from another app, or picked inside this one. */
 class ShareActivity : ComponentActivity() {
@@ -54,11 +54,14 @@ class ShareActivity : ComponentActivity() {
 
     @androidx.compose.runtime.Composable
     private fun Message(text: String, button: String, onClick: () -> Unit) {
-        Surface(Modifier.fillMaxSize()) {
-            Column(Modifier.safeDrawingPadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(text)
-                Button(onClick = onClick) { Text(button) }
-                TextButton(onClick = { finish() }) { Text(stringResource(R.string.cancel)) }
+        Column(Modifier.fillMaxSize().wall()) {
+            Header("Drollery")
+            Column(Modifier.padding(16.dp)) {
+                Panel {
+                    Text(text)
+                    PrimaryButton(onClick = onClick) { Text(button) }
+                    SecondaryButton(onClick = { finish() }) { Text(stringResource(R.string.cancel)) }
+                }
             }
         }
     }

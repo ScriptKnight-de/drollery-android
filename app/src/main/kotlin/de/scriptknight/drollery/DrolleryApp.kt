@@ -22,11 +22,14 @@ class Settings(context: Context) {
 class DrolleryApp : Application(), ImageLoaderFactory {
     lateinit var settings: Settings
         private set
+    lateinit var looks: LookStore
+        private set
     private var cached: Drollery? = null
 
     override fun onCreate() {
         super.onCreate()
         settings = Settings(this)
+        looks = LookStore(this)
     }
 
     /** The connection to the configured server, or null before setup. */

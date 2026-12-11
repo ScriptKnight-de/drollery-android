@@ -1,21 +1,18 @@
 package de.scriptknight.drollery.ui
 
+import android.os.Build
+import android.view.View
+import android.view.autofill.AutofillManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,8 +22,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import de.scriptknight.drollery.R
 import de.scriptknight.drollery.core.Address
@@ -39,9 +34,24 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Connecting to a server; also the settings screen once connected. */
+/** The first start. */
 @Composable
-fun SetupScreen(onConnected: () -> Unit, onBack: (() -> Unit)?, onDisconnected: () -> Unit) {
+fun SetupScreen(onConnected: () -> Unit) {
+    Column(Modifier.fillMaxSize().wall()) {
+        Header("Drollery")
+        Column(Modifier.verticalScroll(rememberScrollState()).imePadding().padding(16.dp)) {
+            Panel {
+                Text(stringResource(R.string.connect_title), style = MaterialTheme.typography.headlineMedium)
+                Text(stringResource(R.string.connect_text), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                ConnectForm(onConnected)
+            }
+        }
+    }
+}
+
+/** Server address and key, checked against the server before they are kept. */
+@Composable
+fun ConnectForm(onConnected: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val settings = context.drollery.settings
@@ -71,37 +81,21 @@ fun SetupScreen(onConnected: () -> Unit, onBack: (() -> Unit)?, onDisconnected: 
         error = ""
         scope.launch {
             runCatching { withContext(Dispatchers.IO) { Drollery(url, key.trim()).me() } }
-                .onSuccess { context.drollery.connect(url, key.trim()); onConnected() }
+                .onSuccess {
+                    // tells the password manager that the sign-in worked, so it can offer to save it
+                    if (Build.VERSION.SDK_INT >= 26) context.getSystemService(AutofillManager::class.java)?.commit()
+                    context.drollery.connect(url, key.trim())
+                    onConnected()
+                }
                 .onFailure { error = context.explain(it) }
             busy = false
         }
     }
 
-    Surface(Modifier.fillMaxSize()) {
-        Column(
-            Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            if (onBack != null) TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
-            Text(stringResource(R.string.connect_title), style = MaterialTheme.typography.headlineMedium)
-            Text(stringResource(R.string.connect_text), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            OutlinedTextField(
-                server, { server = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.server)) },
-                placeholder = { Text("drollery.example.org") }, singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrect = false),
-            )
-            OutlinedTextField(
-                key, { key = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.api_key)) }, singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrect = false),
-            )
-            if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
-            Button(onClick = ::connect, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.connect)) }
-            if (onBack != null && settings.configured) {
-                OutlinedButton(onClick = { context.drollery.disconnect(); onDisconnected() }, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.disconnect))
-                }
-            }
-        }
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        LoginField(stringResource(R.string.server), server, { server = it }, View.AUTOFILL_HINT_USERNAME)
+        LoginField(stringResource(R.string.api_key), key, { key = it }, View.AUTOFILL_HINT_PASSWORD, secret = true)
+        if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
+        PrimaryButton(onClick = ::connect, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.connect)) }
     }
 }

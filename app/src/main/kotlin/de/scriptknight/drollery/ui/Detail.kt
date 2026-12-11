@@ -1,5 +1,17 @@
 package de.scriptknight.drollery.ui
 
+import android.text.format.Formatter
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
@@ -16,18 +28,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -64,7 +71,7 @@ import kotlinx.coroutines.withContext
 
 private enum class Ask { NONE, LINK, EDIT, DELETE }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DetailScreen(id: Int, api: Drollery, onBack: () -> Unit, onChanged: () -> Unit) {
     val context = LocalContext.current
@@ -88,51 +95,61 @@ fun DetailScreen(id: Int, api: Drollery, onBack: () -> Unit, onChanged: () -> Un
 
     LaunchedEffect(id) { work(" ", { api.item(id) }) { item = it } }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(item?.title.orEmpty(), maxLines = 1) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
-            )
-        },
-    ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())) {
-            if (busy.isNotEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (error.isNotEmpty()) Text(error, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error)
+    Column(Modifier.fillMaxSize().wall()) {
+        // the header names the kind only: the title is below, where there is room for all of it
+        Header(
+            item?.let { stringResource(kindName(it.kind)) }.orEmpty(),
+            navigation = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
+        )
+        if (busy.isNotEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth())
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            if (error.isNotEmpty()) Panel { Text(error, color = MaterialTheme.colorScheme.error) }
             val it = item ?: return@Column
 
             val shape = if (it.width != null && it.height != null && it.height!! > 0) (it.width!!.toFloat() / it.height!!).coerceIn(0.6f, 2.4f) else 1.6f
             when {
-                it.isPicture && it.url != null -> AsyncImage(api.absolute(it.url!!), it.title, Modifier.fillMaxWidth().aspectRatio(shape), contentScale = ContentScale.Fit)
-                it.kind == "audio" -> Sound(api, it)
-                it.isPlayable && it.url != null -> Video(api, api.absolute(it.url!!), Modifier.fillMaxWidth().aspectRatio(shape))
-                // an album's cover stays small, so the player and the tracks are on the first screen
-                it.cardUrl != null -> AsyncImage(api.absolute(it.cardUrl!!), it.title, Modifier.fillMaxWidth().then(if (it.kind == "album") Modifier.height(200.dp) else Modifier.aspectRatio(1f)), contentScale = ContentScale.Fit)
-            }
-            if (it.kind == "album") AlbumTracks(api, it)
-
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (busy.isNotBlank()) Text(busy)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (it.url != null) {
-                        Button(enabled = busy.isEmpty(), onClick = {
-                            work(context.getString(R.string.preparing), { context.fetchForSharing(api, it) }) { send ->
-                                context.startActivity(Intent.createChooser(send, null))
-                            }
-                        }) { Text(stringResource(R.string.send_file)) }
-                    }
-                    Button(enabled = busy.isEmpty(), onClick = { ask = Ask.LINK }) { Text(stringResource(R.string.share_link)) }
-                    OutlinedButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(api.itemPage(it.id)))) }) { Text(stringResource(R.string.open_browser)) }
-                    OutlinedButton(onClick = { ask = Ask.EDIT }) { Text(stringResource(R.string.edit)) }
-                    TextButton(onClick = { ask = Ask.DELETE }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
+                it.isPicture && it.url != null -> Box(Modifier.fillMaxWidth().sticker()) {
+                    AsyncImage(api.absolute(it.url!!), it.title, Modifier.fillMaxWidth().aspectRatio(shape), contentScale = ContentScale.Fit)
                 }
-                Text(it.title, style = MaterialTheme.typography.titleLarge)
-                if (it.description.isNotBlank()) Text(it.description)
-                if (it.tags.isNotEmpty()) Text(it.tags.joinToString(" ") { tag -> "#$tag" })
-                if (it.aiTags.isNotEmpty()) Section(stringResource(R.string.ai_tags), it.aiTags.joinToString(" ") { tag -> "#$tag" })
-                if (it.transcript.isNotBlank()) Section(stringResource(R.string.transcript), it.transcript)
-                if (it.sourceUrl.isNotBlank()) Section(stringResource(R.string.source), it.sourceUrl)
+                (it.kind == "video" || it.kind == "movie") && it.url != null -> Box(Modifier.fillMaxWidth().sticker(fill = Color.Black)) {
+                    Video(api, api.absolute(it.url!!), Modifier.fillMaxWidth().aspectRatio(shape))
+                }
+                it.cardUrl != null -> Box(Modifier.fillMaxWidth().sticker()) {
+                    // an album's cover stays small, so the player and the tracks are on the first screen
+                    AsyncImage(api.absolute(it.cardUrl!!), it.title, Modifier.fillMaxWidth().height(200.dp), contentScale = ContentScale.Fit)
+                }
             }
+            if (it.kind == "audio") Panel { Sound(api, it) }
+
+            Panel {
+                Text(it.title, style = MaterialTheme.typography.headlineSmall)
+                if (it.description.isNotBlank()) Text(it.description, style = MaterialTheme.typography.bodyLarge)
+            }
+            if (it.kind == "album") Panel { AlbumTracks(api, it) }
+
+            if (busy.isNotBlank()) Panel { Text(busy) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (it.url != null) {
+                    PrimaryButton(enabled = busy.isEmpty(), onClick = {
+                        work(context.getString(R.string.preparing), { context.fetchForSharing(api, it) }) { send ->
+                            context.startActivity(Intent.createChooser(send, null))
+                        }
+                    }) { Text(stringResource(R.string.send_file)) }
+                }
+                PrimaryButton(enabled = busy.isEmpty(), onClick = { ask = Ask.LINK }) { Text(stringResource(R.string.share_link)) }
+                SecondaryButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(api.itemPage(it.id)))) }) { Text(stringResource(R.string.open_browser)) }
+                SecondaryButton(onClick = { ask = Ask.EDIT }) { Text(stringResource(R.string.edit)) }
+                SecondaryButton(onClick = { ask = Ask.DELETE }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
+            }
+
+            if (it.tags.isNotEmpty() || it.aiTags.isNotEmpty()) {
+                Panel {
+                    if (it.tags.isNotEmpty()) Tags(stringResource(R.string.your_tags), it.tags, mine = true)
+                    if (it.aiTags.isNotEmpty()) Tags(stringResource(R.string.ai_tags), it.aiTags, mine = false)
+                }
+            }
+            Facts(it)
+            if (it.transcript.isNotBlank()) Transcript(it.transcript)
         }
     }
 
@@ -192,11 +209,64 @@ fun DetailScreen(id: Int, api: Drollery, onBack: () -> Unit, onChanged: () -> Un
     }
 }
 
+/** Tags as separate labels. Your own are filled with the highlight colour, the AI's only outlined. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Section(heading: String, text: String) {
-    Column {
-        Text(heading, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(text)
+private fun Tags(heading: String, tags: List<String>, mine: Boolean) {
+    val palette = LocalPalette.current
+    Text(heading, style = MaterialTheme.typography.titleMedium)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (tag in tags) {
+            Text(
+                "#$tag",
+                Modifier.clip(stickerShape())
+                    .background(if (mine) palette.accent else Color.Transparent)
+                    .border(1.5.dp, if (mine) palette.ink else MaterialTheme.colorScheme.outline, stickerShape())
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                color = if (mine) palette.onAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
+    }
+}
+
+/** The facts as a table: one per line, name on the left, value on the right. */
+@Composable
+private fun Facts(item: Item) {
+    val context = LocalContext.current
+    val facts = buildList {
+        add(R.string.fact_type to context.getString(kindName(item.kind)))
+        item.duration?.takeIf { item.kind != "image" && it > 0 }?.let { add(R.string.fact_length to clock(it)) }
+        if (item.width != null && item.height != null) add(R.string.fact_dimensions to "${item.width} × ${item.height}")
+        add(R.string.fact_size to Formatter.formatShortFileSize(context, item.size))
+        if (item.originalName.isNotBlank()) add(R.string.fact_file to item.originalName)
+    }
+    Panel(heading = stringResource(R.string.details)) {
+        for ((index, fact) in facts.withIndex()) {
+            if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(fact.first), Modifier.width(110.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(fact.second, Modifier.weight(1f))
+            }
+        }
+        if (item.sourceUrl.isNotBlank()) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Text(stringResource(R.string.source), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                item.sourceUrl, Modifier.clickable { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.sourceUrl))) } },
+                color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline,
+            )
+        }
+    }
+}
+
+/** A transcript can be very long: it shows its beginning until asked for the rest. */
+@Composable
+private fun Transcript(text: String) {
+    var open by remember(text) { mutableStateOf(false) }
+    Panel(heading = stringResource(R.string.transcript)) {
+        Text(text, maxLines = if (open) Int.MAX_VALUE else 5, overflow = TextOverflow.Ellipsis)
+        if (text.length > 220) TextButton(onClick = { open = !open }) { Text(stringResource(if (open) R.string.show_less else R.string.show_all)) }
     }
 }
 
@@ -221,8 +291,26 @@ private fun Video(api: Drollery, url: String, modifier: Modifier) {
     DisposableEffect(player) { onDispose { player.release() } }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { player.pause() }
     AndroidView(
-        factory = { PlayerView(it).apply { controllerShowTimeoutMs = 0; controllerHideOnTouch = false } },
+        factory = { videoView(it) },
         update = { it.player = player },
+        onRelease = { it.player = null },
         modifier = modifier,
     )
+}
+
+/** How long the controls of a video stay before they get out of the way. */
+internal const val CONTROLS_MILLIS = 2500
+
+/**
+ * The picture belongs to the film: the controls show for a moment, go away by themselves, and come and go with a tap.
+ * They do not come back on their own while it is paused.
+ */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+internal fun videoView(context: android.content.Context) = PlayerView(context).apply {
+    controllerShowTimeoutMs = CONTROLS_MILLIS
+    controllerHideOnTouch = true
+    controllerAutoShow = false
+    setShowPreviousButton(false)             // one film: there is nothing before or after it
+    setShowNextButton(false)
+    post { showController() }                 // once, so it is clear that there are controls
 }

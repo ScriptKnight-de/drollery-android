@@ -2,44 +2,42 @@ package de.scriptknight.drollery.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,17 +45,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import coil.compose.AsyncImage
 import de.scriptknight.drollery.R
+import de.scriptknight.drollery.Style
 import de.scriptknight.drollery.core.Drollery
 import de.scriptknight.drollery.core.Item
+import de.scriptknight.drollery.drollery
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -127,7 +129,17 @@ private val KINDS = listOf(
     "audio" to R.string.sounds, "album" to R.string.albums, "movie" to R.string.movies,
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** What one item of a kind is called. */
+fun kindName(kind: String): Int = when (kind) {
+    "image" -> R.string.kind_image
+    "gif" -> R.string.kind_gif
+    "video" -> R.string.kind_video
+    "audio" -> R.string.kind_audio
+    "album" -> R.string.kind_album
+    else -> R.string.kind_movie
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LibraryScreen(
     model: LibraryModel,
@@ -138,62 +150,89 @@ fun LibraryScreen(
     onSettings: () -> Unit,
     grid: LazyGridState = rememberLazyGridState(),
 ) {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Drollery") },
-                actions = {
-                    IconButton(onClick = { model.reload() }) { Icon(Icons.Filled.Refresh, stringResource(R.string.refresh)) }
-                    IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, stringResource(R.string.settings)) }
-                },
-            )
-        },
-        floatingActionButton = {
-            FloatingActionButton(onClick = onAdd, containerColor = MaterialTheme.colorScheme.primaryContainer) { Icon(Icons.Filled.Add, stringResource(R.string.add)) }
-        },
-    ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
-            OutlinedTextField(
-                model.query, model::search, Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-                placeholder = { Text(stringResource(R.string.search)) }, leadingIcon = { Icon(Icons.Filled.Search, null) }, singleLine = true,
-            )
-            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for ((value, label) in KINDS) {
-                    FilterChip(selected = model.kind == value, onClick = { model.filter(value) }, label = { Text(stringResource(label)) })
-                }
-            }
-            val failure = model.error
-            if (failure != null) {
-                Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(explain(failure), color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
-                    TextButton(onClick = { model.reload() }) { Text(stringResource(R.string.retry)) }
-                }
-            } else if (model.items.isEmpty() && !model.loading) {
-                Text(stringResource(R.string.empty), Modifier.fillMaxWidth().padding(40.dp), textAlign = TextAlign.Center)
+    val palette = LocalPalette.current
+    val cards = LocalContext.current.drollery.looks.look.cards
+    Box(Modifier.fillMaxSize().wall()) {
+        Column(Modifier.fillMaxSize()) {
+            Header("Drollery") {
+                IconButton(onClick = { model.reload() }) { Icon(Icons.Filled.Refresh, stringResource(R.string.refresh)) }
+                IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, stringResource(R.string.settings)) }
             }
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(112.dp), state = grid, modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 88.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+                columns = GridCells.Adaptive(cards.width.dp), state = grid, modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
+                // search and filters scroll away with the cards, so they leave the screen to the library
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextField(
+                            model.query, model::search, Modifier.fillMaxWidth().sticker(depth = 3.dp),
+                            placeholder = { Text(stringResource(R.string.search)) }, leadingIcon = { Icon(Icons.Filled.Search, null) }, singleLine = true,
+                            colors = TextFieldDefaults.colors(
+                                focusedContainerColor = palette.panel, unfocusedContainerColor = palette.panel,
+                                focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+                            ),
+                        )
+                        // every filter in sight: they wrap onto a second line instead of hiding off the side
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            for ((value, label) in KINDS) {
+                                FilterChip(
+                                    selected = model.kind == value, onClick = { model.filter(value) }, label = { Text(stringResource(label)) },
+                                    shape = stickerShape(),
+                                    colors = FilterChipDefaults.filterChipColors(containerColor = palette.panel),
+                                )
+                            }
+                        }
+                    }
+                }
+                val failure = model.error
+                if (failure != null) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Panel {
+                            Text(explain(failure), color = MaterialTheme.colorScheme.error)
+                            SecondaryButton(onClick = { model.reload() }) { Text(stringResource(R.string.retry)) }
+                        }
+                    }
+                } else if (model.items.isEmpty()) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        if (model.loading) Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                        else Panel { Text(stringResource(R.string.empty)) }
+                    }
+                }
                 itemsIndexed(model.items, key = { _, item -> item.id }) { index, item ->
                     if (index >= model.items.size - 12) LaunchedEffect(model.items.size) { model.more() }
-                    Tile(item, absolute) { onOpen(item) }
+                    Tile(item, index, absolute) { onOpen(item) }
                 }
             }
-            if (model.loading && model.items.isEmpty()) CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
         }
+        FloatingActionButton(
+            onClick = onAdd, containerColor = palette.accent, contentColor = palette.onAccent,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
+        ) { Icon(Icons.Filled.Add, stringResource(R.string.add)) }
     }
 }
 
+/** One card: the picture, what kind of thing it is, and its whole title. */
 @Composable
-private fun Tile(item: Item, absolute: (String) -> String, onClick: () -> Unit) {
-    Card(Modifier.clickable(onClick = onClick)) {
-        Box(Modifier.fillMaxWidth().aspectRatio(1f).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-            val picture = item.cardUrl ?: item.thumbUrl
-            if (picture != null) AsyncImage(absolute(picture), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            if (item.isPlayable) Icon(Icons.Filled.PlayArrow, null, Modifier.size(40.dp).background(Color(0x99000000), CircleShape).padding(6.dp), tint = Color.White)
+private fun Tile(item: Item, index: Int, absolute: (String) -> String, onClick: () -> Unit) {
+    val palette = LocalPalette.current
+    val playful = palette.style == Style.PLAYFUL
+    // taped to the wall a little crooked, each its own way
+    val tilt = if (playful) listOf(-1.4f, 1.1f, -0.5f, 1.6f, -1f)[index % 5] else 0f
+    Box(Modifier.rotate(tilt)) {
+        Column(Modifier.padding(top = if (playful) 6.dp else 0.dp).fillMaxWidth().sticker().clickable(onClick = onClick)) {
+            Box(Modifier.fillMaxWidth().aspectRatio(1f).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                val picture = item.cardUrl ?: item.thumbUrl
+                if (picture != null) AsyncImage(absolute(picture), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                if (item.isPlayable) Icon(Icons.Filled.PlayArrow, null, Modifier.size(40.dp).background(Color(0x99000000), CircleShape).padding(6.dp), tint = Color.White)
+            }
+            Box(Modifier.fillMaxWidth().height(2.dp).background(palette.ink))
+            Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(stringResource(kindName(item.kind)), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = kindColor(item.kind, palette.dark))
+                Text(item.title, style = MaterialTheme.typography.bodyMedium)
+            }
         }
-        Text(item.title, Modifier.padding(8.dp), style = MaterialTheme.typography.labelMedium, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (playful) Tape(item.id, Modifier.align(Alignment.TopCenter).width(48.dp).rotate(-5f))
     }
 }

@@ -3,9 +3,9 @@
 The Android app for [Drollery](https://github.com/ScriptKnight-de/Drollery), your self-hosted library for everything funny.
 **Share** things into it from any app, **browse** your library, and **clip** what you find.
 
-| Library | An item | Clipping |
+| Library | An item | Dark |
 |---|---|---|
-| <img src="docs/library.png" width="240" alt="The library"> | <img src="docs/item.png" width="240" alt="One item"> | <img src="docs/clip.png" width="240" alt="Saving a clip"> |
+| <img src="docs/library.jpg" width="240" alt="The library"> | <img src="docs/item.jpg" width="240" alt="One item"> | <img src="docs/dark.jpg" width="240" alt="The library in dark mode"> |
 
 ## What it does
 
@@ -27,13 +27,19 @@ headphones. Videos pause when you leave.
 
 **Clip from inside the app.** The **+** button: paste from the clipboard, choose files, take a photo, or type a link.
 
-English and German, light and dark.
+**Make it yours.** Under *Settings*: light, dark or like the phone; the three styles of the web app (Playful, Plain,
+Pixel); ten highlight colors; and small, medium or large cards. The app icon follows the phone's light or dark theme and
+Android's themed icons.
+
+English and German.
 
 ## Set it up
 
 1. Install the APK (Android 8 or newer).
 2. In Drollery on the web, open **Settings > API keys** and create a key of the kind *Android app*.
 3. In the app, enter your server's address and the key.
+
+A password manager such as Bitwarden can save and fill these: the address as the user name, the key as the password.
 
 The address must use `https://`. Plain `http://` is accepted only for a server in your own network.
 What the app may do follows the role of the key's owner: with a viewer's key you can browse but not save.
@@ -70,4 +76,5 @@ app/    Jetpack Compose
           ShareActivity    everything that is saved goes through here, shared from outside or picked inside the app
 ```
 
-MIT licensed, see [LICENSE](LICENSE).
+MIT licensed, see [LICENSE](LICENSE). The fonts are under the SIL Open Font License:
+[Almendra](licenses/Almendra-OFL.txt) and [Pixelify Sans](licenses/PixelifySans-OFL.txt).

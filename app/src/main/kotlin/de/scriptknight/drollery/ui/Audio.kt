@@ -14,7 +14,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -117,7 +116,7 @@ private fun NowControls(player: Player?, mine: Boolean, onPlay: () -> Unit) {
             modifier = Modifier.fillMaxWidth().height(160.dp),
         )
     } else {
-        Button(onClick = onPlay, enabled = player != null, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        PrimaryButton(onClick = onPlay, enabled = player != null, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Filled.PlayArrow, null)
             Text(stringResource(R.string.play))
         }
@@ -150,7 +149,7 @@ fun AlbumTracks(api: Drollery, item: Item) {
     }
 
     if (problem.isNotEmpty()) {
-        Column(Modifier.padding(16.dp)) {
+        Column {
             Text(problem, color = MaterialTheme.colorScheme.onSurfaceVariant)
             TextButton(onClick = { attempt++ }) { Text(stringResource(R.string.retry)) }
         }
@@ -166,7 +165,7 @@ fun AlbumTracks(api: Drollery, item: Item) {
     val mine = now.queue == queue.map { it.mediaId }
 
     NowControls(player, mine) { player?.start(queue, 0) }
-    Column(Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
+    Column {
         Text(
             stringResource(if (found.audiobook) R.string.chapters else R.string.tracks) + if (found.artist.isNotEmpty()) " · ${found.artist}" else "",
             Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.titleMedium,

@@ -8,20 +8,16 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -155,18 +151,21 @@ class ClipModel : ViewModel() {
 @Composable
 fun ClipScreen(draft: Draft, model: ClipModel, onClose: () -> Unit) {
     val app = LocalContext.current.drollery
-    Surface(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().wall()) {
+        Header(stringResource(R.string.save_to))
         Column(
-            Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.verticalScroll(rememberScrollState()).imePadding().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(stringResource(R.string.save_to), style = MaterialTheme.typography.headlineSmall)
             if (model.done.isNotEmpty()) {
-                Text(model.done, style = MaterialTheme.typography.titleMedium)
-                Button(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.close)) }
+                Panel {
+                    Text(model.done, style = MaterialTheme.typography.titleMedium)
+                    PrimaryButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.close)) }
+                }
                 return@Column
             }
             Preview(draft)
+            Panel {
             val many = draft is Draft.Files && draft.files.size > 1
             if (!many) OutlinedTextField(model.title, { model.title = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.title)) }, singleLine = true)
             OutlinedTextField(model.description, { model.description = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.description)) })
@@ -189,16 +188,16 @@ fun ClipScreen(draft: Draft, model: ClipModel, onClose: () -> Unit) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
                 Text(model.progress)
             }
-            Button(onClick = { model.save(app, draft) }, enabled = model.progress.isEmpty(), modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.save_to)) }
-            TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.cancel)) }
+            }
+            PrimaryButton(onClick = { model.save(app, draft) }, enabled = model.progress.isEmpty(), modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.save_to)) }
+            SecondaryButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.cancel)) }
         }
     }
 }
 
 @Composable
 private fun Preview(draft: Draft) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Panel {
             when (draft) {
                 is Draft.Link -> {
                     Text(stringResource(R.string.kind_link), style = MaterialTheme.typography.labelLarge)
@@ -216,6 +215,5 @@ private fun Preview(draft: Draft) {
                     for (file in draft.files.take(5)) Text(file.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-        }
     }
 }

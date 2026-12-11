@@ -2,6 +2,14 @@ package de.scriptknight.drollery
 
 import android.content.ComponentName
 import android.content.Intent
+import org.junit.Assert.assertFalse
+import de.scriptknight.drollery.ui.videoView
+import de.scriptknight.drollery.ui.CONTROLS_MILLIS
+import androidx.compose.ui.test.onNodeWithContentDescription
+import android.widget.EditText
+import android.view.ViewGroup
+import android.view.View
+import android.text.InputType
 import android.os.Looper
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -75,10 +83,82 @@ class ScreensTest {
 
     private fun tap(text: String) = compose.onAllNodes(hasText(text) and hasClickAction()).onFirst()
 
-    @Test fun `first start asks for the server`() {
+    @Test fun `first start asks for the server, with fields a password manager understands`() {
         ActivityScenario.launch(MainActivity::class.java).use {
             waitFor("Connect your Drollery")
             picture("1-setup")
+            it.onActivity { activity ->
+                val fields = editTexts(activity.window.decorView)
+                assertEquals(listOf(View.AUTOFILL_HINT_USERNAME, View.AUTOFILL_HINT_PASSWORD), fields.map { f -> f.autofillHints?.first() })      // Android adds "passwordAuto" itself
+                val password = fields[1]
+                assertEquals(InputType.TYPE_TEXT_VARIATION_PASSWORD, password.inputType and InputType.TYPE_MASK_VARIATION)
+                assertTrue(fields.all { f -> f.id != View.NO_ID && f.importantForAutofill == View.IMPORTANT_FOR_AUTOFILL_YES })
+            }
+        }
+    }
+
+    private fun editTexts(view: View): List<EditText> = when (view) {
+        is EditText -> listOf(view)
+        is ViewGroup -> (0 until view.childCount).flatMap { editTexts(view.getChildAt(it)) }
+        else -> emptyList()
+    }
+
+    @Test fun `every filter is on the screen without scrolling sideways`() {
+        connect()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            waitFor("Greatest Toots")
+            val width = compose.onRoot().fetchSemanticsNode().size.width
+            for (label in listOf("All", "Images", "GIFs", "Clips", "Sounds", "Albums", "Movies")) {
+                val bounds = tap(label).fetchSemanticsNode().boundsInRoot
+                assertTrue("$label is off the screen: $bounds", bounds.left >= 0 && bounds.right <= width && bounds.width > 0)
+            }
+        }
+    }
+
+    @Test fun `the appearance is chosen in the settings and remembered`() {
+        connect()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            waitFor("Greatest Toots")
+            compose.onNodeWithContentDescription("Settings").performSemanticsAction(SemanticsActions.OnClick)
+            waitFor("Appearance")
+            picture("8-settings")
+            for (choice in listOf("Dark", "Pixel", "Large")) tap(choice).performSemanticsAction(SemanticsActions.OnClick)
+            compose.onNodeWithContentDescription("Teal").performSemanticsAction(SemanticsActions.OnClick)
+            shadowOf(Looper.getMainLooper()).idle()
+            picture("9-settings-pixel")
+        }
+        assertEquals(Look(Mode.DARK, Style.PIXEL, Accent.TEAL, CardSize.LARGE), LookStore(app).look)
+    }
+
+    private fun library(name: String, look: Look) {
+        connect()
+        app.looks.look = look
+        ActivityScenario.launch(MainActivity::class.java).use {
+            waitFor("Greatest Toots")
+            picture(name)
+        }
+    }
+
+    @Test fun `library, playful and dark`() = library("10-dark", Look(mode = Mode.DARK))
+    @Test fun `library, pixel`() = library("11-pixel", Look(style = Style.PIXEL, accent = Accent.SKY))
+    @Test fun `library, plain with small cards`() = library("12-plain-small", Look(style = Style.PLAIN, accent = Accent.GRAPE, cards = CardSize.SMALL))
+
+    @Test fun `video controls get out of the way`() {
+        val view = videoView(app)
+        assertEquals(CONTROLS_MILLIS, view.controllerShowTimeoutMs)
+        assertTrue(view.controllerHideOnTouch)
+        assertFalse(view.controllerAutoShow)
+    }
+
+    @Test fun `a video`() {
+        connect()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            waitFor("Greatest Toots")
+            tap("Clips").performSemanticsAction(SemanticsActions.OnClick)
+            waitFor("Castle tour")
+            tap("Castle tour").performSemanticsAction(SemanticsActions.OnClick)
+            waitFor("Share link")
+            picture("13-video")
         }
     }
 

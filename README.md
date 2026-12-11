@@ -1,0 +1,67 @@
+# Drollery for Android
+
+The Android app for [Drollery](https://github.com/ScriptKnight-de/Drollery), your self-hosted library for everything funny.
+**Share** things into it from any app, **browse** your library, and **clip** what you find.
+
+| Library | An item | Clipping |
+|---|---|---|
+| <img src="docs/library.png" width="240" alt="The library"> | <img src="docs/item.png" width="240" alt="One item"> | <img src="docs/clip.png" width="240" alt="Saving a clip"> |
+
+## What it does
+
+**Share into Drollery.** Choose *Clip to Drollery* in the share sheet of any app:
+
+- a link (YouTube and most video sites): your server downloads it;
+- pictures, videos and sounds, one or many;
+- text: saved as a card picture. In many apps you can also select text and pick *Clip to Drollery* from its menu.
+
+Add a title, description, tags and people before saving.
+
+**Browse.** Search, filter by type, look at pictures and GIFs, play videos and sounds. For each item: send the **file**
+to a messenger, create a **share link**, edit, delete, or open it in the browser. Albums show their cover; their tracks
+play in the browser for now.
+
+**Clip from inside the app.** The **+** button: paste from the clipboard, choose files, take a photo, or type a link.
+
+English and German, light and dark.
+
+## Set it up
+
+1. Install the APK (Android 8 or newer).
+2. In Drollery on the web, open **Settings > API keys** and create a key of the kind *Android app*.
+3. In the app, enter your server's address and the key.
+
+The address must use `https://`. Plain `http://` is accepted only for a server in your own network.
+What the app may do follows the role of the key's owner: with a viewer's key you can browse but not save.
+
+## Privacy
+
+The app talks to your Drollery server and nothing else. No analytics, no accounts with anyone. The address and key are
+kept in the app's private storage, which is left out of Android backups. The only permission is internet access.
+
+## Build
+
+JDK 17 and the Android SDK (platform 34). Point `local.properties` at the SDK (`sdk.dir=...`).
+
+```sh
+./gradlew :app:assembleDebug                  # app/build/outputs/apk/debug/
+./gradlew :core:test :app:testDebugUnitTest   # tests, no device needed
+./gradlew :app:lintDebug
+```
+
+For a signed release, set the variables from [.env.example](.env.example) (keep the keystore outside the repository),
+then `./gradlew :app:assembleRelease`.
+
+Some tests talk to a real server and are skipped unless `DROLLERY_TEST_URL` and `DROLLERY_TEST_KEY` are set. Use a demo
+library: they add items and remove them again. The app tests also write pictures of the screens to `app/build/screens/`.
+
+## How it is built
+
+```
+core/   plain Kotlin, no Android: the HTTP API, reading shared text, the server address rules
+app/    Jetpack Compose
+          MainActivity     setup, library, one item
+          ShareActivity    everything that is saved goes through here, shared from outside or picked inside the app
+```
+
+MIT licensed, see [LICENSE](LICENSE).

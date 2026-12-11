@@ -1,0 +1,158 @@
+package de.scriptknight.drollery.core
+
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+
+/** [status] is the HTTP status, or 0 when the server could not be reached. */
+class DrolleryException(val status: Int, message: String, cause: Throwable? = null) : IOException(message, cause)
+
+/** The part of Drollery's HTTP API the app uses (docs/api.md in the Drollery project). All calls block. */
+class Drollery(val base: String, private val key: String, client: OkHttpClient = OkHttpClient()) {
+
+    /** For loading pictures and media too: adds the key, but only to requests that go to this server. */
+    val http: OkHttpClient = client.newBuilder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
+        .writeTimeout(10, TimeUnit.MINUTES)
+        .followSslRedirects(false)
+        .addInterceptor { chain ->
+            val request = chain.request()
+            val server = base.toHttpUrl()
+            val ours = request.url.host == server.host && request.url.port == server.port && request.url.scheme == server.scheme
+            chain.proceed(if (ours) request.newBuilder().header("Authorization", "Bearer $key").build() else request)
+        }
+        .build()
+
+    /** A path the server gave ("/thumb/5") as a full address. */
+    fun absolute(path: String): String = if (path.startsWith("http")) path else base + path
+
+    fun itemPage(id: Int): String = "$base/items/$id"
+
+    fun me(): Me = parsed(call(request("/api/v1/me").build())) { JSONObject(it).let { o -> Me(o.getString("username"), o.optString("version")) } }
+
+    fun items(query: String = "", kind: String = "", offset: Int = 0, limit: Int = 60): List<Item> {
+        val url = "$base/api/v1/items".toHttpUrl().newBuilder()
+            .addQueryParameter("q", query).addQueryParameter("kind", kind)
+            .addQueryParameter("offset", offset.toString()).addQueryParameter("limit", limit.toString()).build()
+        return parsed(call(Request.Builder().url(url).build())) { text ->
+            val list = JSONObject(text).getJSONArray("items")
+            (0 until list.length()).map { item(list.getJSONObject(it)) }
+        }
+    }
+
+    fun item(id: Int): Item = parsed(call(request("/api/v1/items/$id").build())) { item(JSONObject(it)) }
+
+    fun update(id: Int, title: String? = null, description: String? = null, tags: List<String>? = null, people: List<Int>? = null): Item {
+        val body = JSONObject()
+        title?.let { body.put("title", it) }
+        description?.let { body.put("description", it) }
+        tags?.let { body.put("tags", JSONArray(it)) }
+        people?.let { body.put("people", JSONArray(it)) }
+        return parsed(call(request("/api/v1/items/$id").patch(body.json()).build())) { item(JSONObject(it)) }
+    }
+
+    fun delete(id: Int) {
+        call(request("/api/v1/items/$id").delete().build())
+    }
+
+    /** Let the server download what is behind [address]. Returns the job's id. */
+    fun addLink(address: String, details: Details = Details()): Int {
+        val body = JSONObject().put("url", address)
+        if (details.title.isNotBlank()) body.put("title", details.title.trim())
+        if (details.description.isNotBlank()) body.put("description", details.description.trim())
+        if (details.tags.isNotEmpty()) body.put("tags", JSONArray(details.tags))
+        if (details.people.isNotEmpty()) body.put("people", JSONArray(details.people))
+        return parsed(call(request("/api/v1/ingest").post(body.json()).build())) { JSONObject(it).getInt("job_id") }
+    }
+
+    /**
+     * Upload one file with its details. A file the library already has is not stored twice: it keeps its title and
+     * description and gains the tags.
+     */
+    fun upload(name: String, content: RequestBody, details: Details = Details()): Uploaded {
+        val form = MultipartBody.Builder().setType(MultipartBody.FORM).addFormDataPart("file", name, content).build()
+        val done = parsed(call(request("/api/v1/items").post(form).build())) { JSONObject(it).let { a -> Uploaded(a.getInt("id"), a.optBoolean("created")) } }
+        if (done.created) {
+            if (details != Details()) {
+                update(
+                    done.id,
+                    title = details.title.trim().ifEmpty { null },
+                    description = details.description.trim().ifEmpty { null },
+                    tags = details.tags.ifEmpty { null },
+                    people = details.people.ifEmpty { null },
+                )
+            }
+        } else if (details.tags.isNotEmpty()) {
+            update(done.id, tags = (item(done.id).tags + details.tags).distinct())
+        }
+        return done
+    }
+
+    fun tags(query: String = "", limit: Int = 12): List<String> {
+        val url = "$base/api/v1/tags".toHttpUrl().newBuilder().addQueryParameter("q", query).addQueryParameter("limit", limit.toString()).build()
+        return parsed(call(Request.Builder().url(url).build())) { text ->
+            val list = JSONArray(text)
+            (0 until list.length()).map { list.getJSONObject(it).getString("tag") }
+        }
+    }
+
+    fun people(query: String = "", limit: Int = 12): List<Person> {
+        val url = "$base/api/v1/people".toHttpUrl().newBuilder().addQueryParameter("q", query).addQueryParameter("limit", limit.toString()).build()
+        return parsed(call(Request.Builder().url(url).build())) { text ->
+            val list = JSONArray(text)
+            (0 until list.length()).map { list.getJSONObject(it).let { p -> Person(p.getInt("id"), p.getString("name")) } }
+        }
+    }
+
+    /** A public link to one item; [seconds] null means it works until it is revoked. */
+    fun share(id: Int, seconds: Int?): String {
+        val body = JSONObject().put("expires_in", seconds ?: JSONObject.NULL)
+        return parsed(call(request("/api/v1/items/$id/shares").post(body.json()).build())) { JSONObject(it).getString("url") }
+    }
+
+    /** Fetch a file of the server into [target]. */
+    fun download(path: String, target: File) {
+        execute(Request.Builder().url(absolute(path)).build()) { response ->
+            val body = response.body ?: throw DrolleryException(response.code, "empty answer")
+            target.outputStream().use { out -> body.byteStream().copyTo(out) }
+        }
+    }
+
+    private fun request(path: String) = Request.Builder().url(base + path)
+    private fun JSONObject.json() = toString().toRequestBody("application/json".toMediaType())
+
+    /** An answer that is not what Drollery sends (a login page of a proxy, another website) is an error like any other. */
+    private fun <T> parsed(text: String, read: (String) -> T): T = try {
+        read(text)
+    } catch (e: org.json.JSONException) {
+        throw DrolleryException(-1, "this does not look like a Drollery server", e)
+    }
+
+    private fun call(request: Request): String = execute(request) { it.body?.string().orEmpty() }
+
+    private fun <T> execute(request: Request, read: (okhttp3.Response) -> T): T {
+        try {
+            http.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    val detail = runCatching { JSONObject(response.body?.string().orEmpty()).optString("detail") }.getOrDefault("")
+                    throw DrolleryException(response.code, detail.ifEmpty { "HTTP ${response.code}" })
+                }
+                return read(response)
+            }
+        } catch (e: DrolleryException) {
+            throw e
+        } catch (e: IOException) {
+            throw DrolleryException(0, e.message ?: "unreachable", e)
+        }
+    }
+}

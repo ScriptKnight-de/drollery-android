@@ -1,0 +1,68 @@
+package de.scriptknight.drollery.core
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+data class Item(
+    val id: Int,
+    val kind: String,                    // image | gif | video | audio | album | movie
+    val title: String,
+    val description: String,
+    val tags: List<String>,
+    val aiTags: List<String>,
+    val mime: String,
+    val ext: String,
+    val size: Long,
+    val duration: Double?,
+    val width: Int?,
+    val height: Int?,
+    val originalName: String,
+    val sourceUrl: String,
+    val transcript: String,
+    /** Path of the file on the server; null for an album, which has tracks instead. */
+    val url: String?,
+    val thumbUrl: String?,
+    val cardUrl: String?,
+) {
+    val isPicture get() = kind == "image" || kind == "gif"
+    val isPlayable get() = kind == "video" || kind == "movie" || kind == "audio"
+}
+
+data class Me(val username: String, val version: String)
+data class Person(val id: Int, val name: String)
+data class Uploaded(val id: Int, val created: Boolean)
+
+/** What someone typed to go with a clip. */
+data class Details(
+    val title: String = "",
+    val description: String = "",
+    val tags: List<String> = emptyList(),
+    val people: List<Int> = emptyList(),
+)
+
+internal fun JSONArray?.strings(): List<String> = if (this == null) emptyList() else (0 until length()).map { getString(it) }
+
+private fun JSONObject.text(name: String): String = if (isNull(name)) "" else optString(name)
+private fun JSONObject.textOrNull(name: String): String? = text(name).ifEmpty { null }
+private fun JSONObject.intOrNull(name: String): Int? = if (isNull(name)) null else optInt(name)
+
+internal fun item(o: JSONObject) = Item(
+    id = o.getInt("id"),
+    kind = o.getString("kind"),
+    title = o.text("title"),
+    description = o.text("description"),
+    tags = o.optJSONArray("tags").strings(),
+    aiTags = o.optJSONArray("ai_tags").strings(),
+    mime = o.text("mime"),
+    ext = o.text("ext"),
+    size = o.optLong("size"),
+    duration = if (o.isNull("duration")) null else o.optDouble("duration"),
+    width = o.intOrNull("width"),
+    height = o.intOrNull("height"),
+    originalName = o.text("original_name"),
+    sourceUrl = o.text("source_url"),
+    transcript = o.text("transcript"),
+    url = o.textOrNull("url"),
+    thumbUrl = o.textOrNull("thumb_url"),
+    cardUrl = o.textOrNull("card_url"),
+)

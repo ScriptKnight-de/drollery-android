@@ -4,6 +4,9 @@ import android.content.Intent
 import android.os.Looper
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -81,6 +84,20 @@ class ScreensTest {
             tap("The charge of Sir Snail").performSemanticsAction(SemanticsActions.OnClick)
             waitFor("Share link")
             picture("3-item")
+        }
+    }
+
+    @Test fun `an album lists its tracks and plays the one tapped`() {
+        connect()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            waitFor("Greatest Toots")
+            tap("Greatest Toots").performSemanticsAction(SemanticsActions.OnClick)
+            waitFor("March of the Snails")
+            waitFor("The Royal Kazoo Ensemble")
+            compose.onNode(hasText("March of the Snails") and isSelectable()).assertIsNotSelected()
+            compose.onNode(hasText("March of the Snails") and isSelectable()).performSemanticsAction(SemanticsActions.OnClick)
+            picture("7-album")
+            compose.onNode(hasText("March of the Snails") and isSelectable()).assertIsSelected()
         }
     }
 

@@ -60,6 +60,19 @@ class DrolleryTest {
         assertEquals("""["a","b"]""", patch.getJSONArray("tags").toString())
     }
 
+    @Test fun `the tracks of an album`() {
+        answer("""{"artist":"Jesters","subtype":"audiobook","tracks":[{"id":3,"position":1,"title":"One","duration":null,"mime":"audio/mpeg","size":5,"url":"/albums/5/track/3"}]}""")
+        val album = api.album(5)!!
+        assertEquals(true, album.audiobook)
+        assertEquals("/albums/5/track/3", album.tracks.single().url)
+        assertEquals("/api/v1/albums/5/tracks", server.takeRequest().path)
+    }
+
+    @Test fun `an older server has no track list`() {
+        answer("""{"detail":"Not Found"}""", 404)
+        assertNull(api.album(5))
+    }
+
     @Test fun `the server's reason and an unreachable server are told apart`() {
         answer("""{"detail":"Missing or invalid API key"}""", 401)
         val refused = assertFailsWith<DrolleryException> { api.me() }

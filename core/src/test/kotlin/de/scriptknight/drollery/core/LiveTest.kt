@@ -28,6 +28,16 @@ class LiveTest {
         assertTrue(api.items(kind = "audio").all { it.kind == "audio" })
         api.tags(); api.people()
 
+        val albumItem = api.items(kind = "album").firstOrNull()
+        if (albumItem != null) {
+            val tracks = api.album(albumItem.id)!!.tracks
+            assertTrue(tracks.isNotEmpty())
+            assertEquals(tracks.indices.map { it + 1 }, tracks.map { it.position })
+            val first = File.createTempFile("track", ".bin").apply { deleteOnExit() }
+            api.download(tracks.first().url, first)
+            assertTrue(first.length() > 1000)
+        }
+
         // a 1x1 PNG
         val png = Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
         val made = api.upload("from-the-app-test.png", png.toRequestBody("image/png".toMediaType()), Details(title = "App test", tags = listOf("apptest")))

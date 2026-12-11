@@ -52,6 +52,13 @@ class Drollery(val base: String, private val key: String, client: OkHttpClient =
 
     fun item(id: Int): Item = parsed(call(request("/api/v1/items/$id").build())) { item(JSONObject(it)) }
 
+    /** The tracks of an album in playing order; null when the server is too old to list them (before Drollery 0.26). */
+    fun album(id: Int): Album? = try {
+        parsed(call(request("/api/v1/albums/$id/tracks").build())) { album(JSONObject(it)) }
+    } catch (e: DrolleryException) {
+        if (e.status == 404) null else throw e
+    }
+
     fun update(id: Int, title: String? = null, description: String? = null, tags: List<String>? = null, people: List<Int>? = null): Item {
         val body = JSONObject()
         title?.let { body.put("title", it) }

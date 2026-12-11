@@ -28,6 +28,11 @@ data class Item(
     val isPlayable get() = kind == "video" || kind == "movie" || kind == "audio"
 }
 
+/** One track of an album, or chapter of an audiobook. */
+data class Track(val id: Int, val position: Int, val title: String, val duration: Double?, val url: String)
+
+data class Album(val artist: String, val audiobook: Boolean, val tracks: List<Track>)
+
 data class Me(val username: String, val version: String)
 data class Person(val id: Int, val name: String)
 data class Uploaded(val id: Int, val created: Boolean)
@@ -45,6 +50,18 @@ internal fun JSONArray?.strings(): List<String> = if (this == null) emptyList() 
 private fun JSONObject.text(name: String): String = if (isNull(name)) "" else optString(name)
 private fun JSONObject.textOrNull(name: String): String? = text(name).ifEmpty { null }
 private fun JSONObject.intOrNull(name: String): Int? = if (isNull(name)) null else optInt(name)
+
+internal fun album(o: JSONObject): Album {
+    val list = o.getJSONArray("tracks")
+    return Album(
+        artist = o.text("artist"),
+        audiobook = o.text("subtype") == "audiobook",
+        tracks = (0 until list.length()).map {
+            val t = list.getJSONObject(it)
+            Track(t.getInt("id"), t.getInt("position"), t.text("title"), if (t.isNull("duration")) null else t.optDouble("duration"), t.getString("url"))
+        },
+    )
+}
 
 internal fun item(o: JSONObject) = Item(
     id = o.getInt("id"),

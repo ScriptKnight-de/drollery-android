@@ -70,8 +70,10 @@
     <string name="seven_days">7 Tage</string>
     <string name="forever">Bis ich ihn widerrufe</string>
     <string name="preparing">Datei wird geholt …</string>
-    <string name="album_hint">Zum Abspielen der Titel öffne das Album im Browser.</string>
     <string name="ai_tags">KI-Tags</string>
     <string name="transcript">Transkript</string>
     <string name="source">Quelle</string>
+    <string name="album_old_server">Aktualisiere Drollery auf deinem Server, um die Titel hier abzuspielen. Bis dahin öffne das Album im Browser.</string>
+    <string name="tracks">Titel</string>
+    <string name="chapters">Kapitel</string>
 </resources>

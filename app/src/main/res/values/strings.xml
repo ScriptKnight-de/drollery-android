@@ -71,8 +71,10 @@
     <string name="seven_days">7 days</string>
     <string name="forever">Until I revoke it</string>
     <string name="preparing">Getting the file…</string>
-    <string name="album_hint">To play the tracks, open the album in the browser.</string>
     <string name="ai_tags">AI tags</string>
     <string name="transcript">Transcript</string>
     <string name="source">Source</string>
+    <string name="album_old_server">Update Drollery on your server to play the tracks here. Until then, open the album in the browser.</string>
+    <string name="tracks">Tracks</string>
+    <string name="chapters">Chapters</string>
 </resources>

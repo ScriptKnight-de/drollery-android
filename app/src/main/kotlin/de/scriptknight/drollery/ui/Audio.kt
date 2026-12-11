@@ -52,7 +52,7 @@ import kotlinx.coroutines.withContext
 
 /** The remote control of the playback service, or null until it has answered. Leaving the screen does not stop the sound. */
 @Composable
-private fun rememberRemote(): Player? {
+internal fun rememberRemote(): Player? {
     val context = LocalContext.current
     var remote by remember { mutableStateOf<Player?>(null) }
     DisposableEffect(Unit) {
@@ -66,14 +66,19 @@ private fun rememberRemote(): Player? {
     return remote
 }
 
-/** What the service is playing right now. */
-private data class Now(val queue: List<String>, val index: Int)
+/** What the service is playing right now. [playing] is true from the tap on, also while the sound is still loading. */
+internal data class Now(val queue: List<String>, val index: Int, val playing: Boolean) {
+    val current get() = queue.getOrNull(index)
+}
 
-private fun Player.now() = Now((0 until mediaItemCount).map { getMediaItemAt(it).mediaId }, currentMediaItemIndex)
+private fun Player.now() = Now(
+    (0 until mediaItemCount).map { getMediaItemAt(it).mediaId }, currentMediaItemIndex,
+    playWhenReady && playbackState != Player.STATE_ENDED,
+)
 
 @Composable
-private fun watch(player: Player?): Now {
-    var now by remember(player) { mutableStateOf(player?.now() ?: Now(emptyList(), 0)) }
+internal fun watch(player: Player?): Now {
+    var now by remember(player) { mutableStateOf(player?.now() ?: Now(emptyList(), 0, false)) }
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onEvents(source: Player, events: Player.Events) {
@@ -120,6 +125,18 @@ private fun NowControls(player: Player?, mine: Boolean, onPlay: () -> Unit) {
             Icon(Icons.Filled.PlayArrow, null)
             Text(stringResource(R.string.play))
         }
+    }
+}
+
+/** The play button of a sound's card in the library: starts it, pauses it, or carries on with it. */
+internal fun Player.playOrPause(url: String, title: String, cover: String?) {
+    if (currentMediaItem?.mediaId != url) {
+        start(listOf(mediaItem(url, title, "", "", cover)), 0)
+    } else if (playWhenReady && playbackState != Player.STATE_ENDED) {
+        pause()
+    } else {
+        if (playbackState == Player.STATE_ENDED) seekTo(0)
+        play()
     }
 }
 

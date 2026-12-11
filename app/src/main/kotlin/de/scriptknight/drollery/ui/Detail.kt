@@ -36,28 +36,19 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
-import androidx.media3.common.AudioAttributes
-import androidx.media3.common.C
-import androidx.media3.common.MediaItem
-import androidx.media3.datasource.okhttp.OkHttpDataSource
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import de.scriptknight.drollery.R
 import de.scriptknight.drollery.core.Drollery
@@ -80,6 +71,8 @@ fun DetailScreen(id: Int, api: Drollery, onBack: () -> Unit, onChanged: () -> Un
     var error by remember(id) { mutableStateOf("") }
     var busy by remember(id) { mutableStateOf("") }
     var ask by remember(id) { mutableStateOf(Ask.NONE) }
+    var fullscreen by rememberSaveable(id) { mutableStateOf(false) }
+    val scroll = rememberScrollState()                    // kept here, so leaving fullscreen is back at the same place
 
     /** Run something that talks to the server, saying what is going on and what went wrong. */
     fun <T> work(message: String, block: () -> T, then: (T) -> Unit) {
@@ -95,6 +88,26 @@ fun DetailScreen(id: Int, api: Drollery, onBack: () -> Unit, onChanged: () -> Un
 
     LaunchedEffect(id) { work(" ", { api.item(id) }) { item = it } }
 
+    val video = item?.takeIf { it.kind == "video" || it.kind == "movie" }?.url?.let { rememberVideoPlayer(api, api.absolute(it)) }
+
+    if (fullscreen) {
+        val shown = item
+        if (shown != null && video != null) {
+            Fullscreen(landscape = (shown.width ?: 0) > (shown.height ?: 0), onExit = { fullscreen = false }) {
+                Column(Modifier.fillMaxSize()) {
+                    VideoPicture(video, Modifier.weight(1f).fillMaxWidth())
+                    VideoControls(video, fullscreen = true, onFullscreen = { fullscreen = false })
+                }
+            }
+            return
+        }
+        val picture = shown?.let { if (it.isPicture) it.url else it.cardUrl }
+        if (picture != null) {
+            FullscreenPicture(api.absolute(picture), shown.title) { fullscreen = false }
+            return
+        }
+    }
+
     Column(Modifier.fillMaxSize().wall()) {
         // the header names the kind only: the title is below, where there is room for all of it
         Header(
@@ -102,22 +115,19 @@ fun DetailScreen(id: Int, api: Drollery, onBack: () -> Unit, onChanged: () -> Un
             navigation = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
         )
         if (busy.isNotEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth())
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             if (error.isNotEmpty()) Panel { Text(error, color = MaterialTheme.colorScheme.error) }
             val it = item ?: return@Column
 
             val shape = if (it.width != null && it.height != null && it.height!! > 0) (it.width!!.toFloat() / it.height!!).coerceIn(0.6f, 2.4f) else 1.6f
             when {
-                it.isPicture && it.url != null -> Box(Modifier.fillMaxWidth().sticker()) {
-                    AsyncImage(api.absolute(it.url!!), it.title, Modifier.fillMaxWidth().aspectRatio(shape), contentScale = ContentScale.Fit)
+                it.isPicture && it.url != null -> Picture(api.absolute(it.url!!), it.title, Modifier.fillMaxWidth().aspectRatio(shape)) { fullscreen = true }
+                video != null -> Column(Modifier.fillMaxWidth().sticker()) {
+                    VideoPicture(video, Modifier.fillMaxWidth().aspectRatio(shape).background(Color.Black))
+                    VideoControls(video, fullscreen = false, onFullscreen = { fullscreen = true })
                 }
-                (it.kind == "video" || it.kind == "movie") && it.url != null -> Box(Modifier.fillMaxWidth().sticker(fill = Color.Black)) {
-                    Video(api, api.absolute(it.url!!), Modifier.fillMaxWidth().aspectRatio(shape))
-                }
-                it.cardUrl != null -> Box(Modifier.fillMaxWidth().sticker()) {
-                    // an album's cover stays small, so the player and the tracks are on the first screen
-                    AsyncImage(api.absolute(it.cardUrl!!), it.title, Modifier.fillMaxWidth().height(200.dp), contentScale = ContentScale.Fit)
-                }
+                // an album's cover stays small, so the player and the tracks are on the first screen
+                it.cardUrl != null -> Picture(api.absolute(it.cardUrl!!), it.title, Modifier.fillMaxWidth().height(200.dp)) { fullscreen = true }
             }
             if (it.kind == "audio") Panel { Sound(api, it) }
 
@@ -270,47 +280,13 @@ private fun Transcript(text: String) {
     }
 }
 
-/**
- * A video or film, streamed from the server with the key. Unlike sound (see Audio.kt) it stops when the app is left, and
- * it takes the audio focus, so whatever plays in the background pauses for it.
- */
-@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)      // the HTTP data source is still marked unstable
+/** A picture in its frame; a tap, or the button under it, shows it on the whole screen. */
 @Composable
-private fun Video(api: Drollery, url: String, modifier: Modifier) {
-    val context = LocalContext.current
-    val player = remember(url) {
-        ExoPlayer.Builder(context)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(OkHttpDataSource.Factory(api.http)))
-            .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
-            .setHandleAudioBecomingNoisy(true)
-            .build().apply {
-                setMediaItem(MediaItem.fromUri(url))
-                prepare()
-            }
+private fun Picture(url: String, description: String, modifier: Modifier, onFullscreen: () -> Unit) {
+    Column(Modifier.fillMaxWidth().sticker()) {
+        AsyncImage(url, description, modifier.clickable(onClick = onFullscreen), contentScale = ContentScale.Fit)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            IconButton(onClick = onFullscreen) { Icon(painterResource(R.drawable.ic_fullscreen), stringResource(R.string.fullscreen)) }
+        }
     }
-    DisposableEffect(player) { onDispose { player.release() } }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { player.pause() }
-    AndroidView(
-        factory = { videoView(it) },
-        update = { it.player = player },
-        onRelease = { it.player = null },
-        modifier = modifier,
-    )
-}
-
-/** How long the controls of a video stay before they get out of the way. */
-internal const val CONTROLS_MILLIS = 2500
-
-/**
- * The picture belongs to the film: the controls show for a moment, go away by themselves, and come and go with a tap.
- * They do not come back on their own while it is paused.
- */
-@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-internal fun videoView(context: android.content.Context) = PlayerView(context).apply {
-    controllerShowTimeoutMs = CONTROLS_MILLIS
-    controllerHideOnTouch = true
-    controllerAutoShow = false
-    setShowPreviousButton(false)             // one film: there is nothing before or after it
-    setShowNextButton(false)
-    post { showController() }                 // once, so it is clear that there are controls
 }

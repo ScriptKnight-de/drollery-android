@@ -20,7 +20,9 @@ The Android app for [Drollery](https://github.com/ScriptKnight-de/Drollery), you
 
 Add a title, description, tags and people before saving.
 
-**Browse.** Search, filter by type, look at pictures and GIFs, play videos and sounds. For each item: send the **file**
+**Browse.** Search and filter by type. GIFs move in the library, and sounds play with one tap on their card. Pictures,
+GIFs and videos go **fullscreen** (pinch to zoom a picture; a wide video turns the screen). A video's controls sit under
+the picture and never cover it. For each item: send the **file**
 to a messenger, create a **share link**, edit, delete, or open it in the browser.
 
 **Albums and audiobooks** play track after track; tap one to jump to it. This needs Drollery 0.26 or newer on the server.

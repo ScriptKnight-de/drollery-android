@@ -2,9 +2,10 @@ package de.scriptknight.drollery
 
 import android.content.ComponentName
 import android.content.Intent
+import java.util.Collections
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import android.content.pm.ActivityInfo
 import org.junit.Assert.assertFalse
-import de.scriptknight.drollery.ui.videoView
-import de.scriptknight.drollery.ui.CONTROLS_MILLIS
 import androidx.compose.ui.test.onNodeWithContentDescription
 import android.widget.EditText
 import android.view.ViewGroup
@@ -31,6 +32,7 @@ import coil.ImageLoader
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -58,6 +60,7 @@ class ScreensTest {
     private fun connect() {
         assumeTrue("no test server given", url.isNotEmpty() && key.isNotEmpty())
         app.connect(url, key)
+        service = startPlaybackService()                     // the library connects to it as soon as it is shown
         // Android's ImageDecoder (which the app uses, for animated GIFs) does not work on the JVM: pictures for these
         // screens are decoded the plain way, through the same HTTP client and key
         Coil.setImageLoader(ImageLoader.Builder(app).okHttpClient(app.api!!.http).respectCacheHeaders(false).allowHardware(false).build())
@@ -143,22 +146,80 @@ class ScreensTest {
     @Test fun `library, pixel`() = library("11-pixel", Look(style = Style.PIXEL, accent = Accent.SKY))
     @Test fun `library, plain with small cards`() = library("12-plain-small", Look(style = Style.PLAIN, accent = Accent.GRAPE, cards = CardSize.SMALL))
 
-    @Test fun `video controls get out of the way`() {
-        val view = videoView(app)
-        assertEquals(CONTROLS_MILLIS, view.controllerShowTimeoutMs)
-        assertTrue(view.controllerHideOnTouch)
-        assertFalse(view.controllerAutoShow)
+    private fun described(text: String) = compose.onNodeWithContentDescription(text)
+    private fun press(text: String) = described(text).performSemanticsAction(SemanticsActions.OnClick)
+    private fun has(text: String) = compose.onAllNodesWithContentDescription(text).fetchSemanticsNodes().isNotEmpty()
+
+    /** Open the library, narrow it to one kind, and wait for a card. */
+    private fun onlyKind(filter: String, title: String) {
+        waitFor("Greatest Toots")
+        tap(filter).performSemanticsAction(SemanticsActions.OnClick)
+        waitFor(title)
     }
 
-    @Test fun `a video`() {
+    @Test fun `video controls are under the picture, and fullscreen turns a wide video sideways`() {
+        connect()
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            onlyKind("Clips", "Castle tour")
+            tap("Castle tour").performSemanticsAction(SemanticsActions.OnClick)
+            waitFor("Share link")
+            val video = described("Video").fetchSemanticsNode().boundsInRoot
+            for (control in listOf("Play", "Position", "Fullscreen")) {
+                val bounds = described(control).fetchSemanticsNode().boundsInRoot
+                assertTrue("$control covers the picture: $bounds over $video", bounds.top >= video.bottom - 1)
+            }
+            press("Fullscreen")
+            eventually("fullscreen") { has("Leave fullscreen") }
+            scenario.onActivity { assertEquals(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE, it.requestedOrientation) }
+            press("Leave fullscreen")
+            eventually("back on the item") { has("Fullscreen") }
+            scenario.onActivity { assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, it.requestedOrientation) }
+        }
+    }
+
+    @Test fun `a picture opens in fullscreen and closes again`() {
         connect()
         ActivityScenario.launch(MainActivity::class.java).use {
             waitFor("Greatest Toots")
-            tap("Clips").performSemanticsAction(SemanticsActions.OnClick)
-            waitFor("Castle tour")
-            tap("Castle tour").performSemanticsAction(SemanticsActions.OnClick)
+            tap("The charge of Sir Snail").performSemanticsAction(SemanticsActions.OnClick)
             waitFor("Share link")
-            picture("13-video")
+            press("Fullscreen")
+            eventually("fullscreen") { has("Leave fullscreen") }
+            picture("17-fullscreen-picture")
+            assertTrue(compose.onAllNodesWithText("Share link").fetchSemanticsNodes().isEmpty())
+            press("Leave fullscreen")
+            waitFor("Share link")
+        }
+    }
+
+    @Test fun `a sound plays and pauses from its card, without opening it`() {
+        connect()
+        val service = service!!
+        ActivityScenario.launch(MainActivity::class.java).use {
+            onlyKind("Sounds", "Victory fanfare")
+            eventually("the library reached the service") {
+                runCatching { press("Play Victory fanfare") }
+                has("Pause Victory fanfare")
+            }
+            picture("18-sound-playing")
+            val player = service.sessions.single().player
+            assertTrue(player.playWhenReady)
+            assertEquals("Victory fanfare", player.mediaMetadata.title.toString())
+            assertTrue("still in the library", compose.onAllNodesWithText("Share link").fetchSemanticsNodes().isEmpty())
+            press("Pause Victory fanfare")
+            eventually("paused") { has("Play Victory fanfare") }
+            assertFalse(player.playWhenReady)
+        }
+    }
+
+    @Test fun `a GIF's card loads the moving picture, not only the still one`() {
+        connect()
+        val asked = Collections.synchronizedList(mutableListOf<String>())
+        val watching = app.api!!.http.newBuilder().addInterceptor { chain -> asked.add(chain.request().url.encodedPath); chain.proceed(chain.request()) }.build()
+        Coil.setImageLoader(ImageLoader.Builder(app).okHttpClient(watching).respectCacheHeaders(false).allowHardware(false).build())
+        ActivityScenario.launch(MainActivity::class.java).use {
+            onlyKind("GIFs", "Full speed!")
+            eventually("the GIF itself is fetched") { asked.any { it.startsWith("/media/") } }
         }
     }
 
@@ -171,6 +232,13 @@ class ScreensTest {
             waitFor("Share link")
             picture("3-item")
         }
+    }
+
+    private var service: PlaybackService? = null
+
+    @After fun stopService() {
+        service?.onDestroy()
+        service = null
     }
 
     /** The playback service, started the way Android would when a screen binds to it. */
@@ -194,7 +262,7 @@ class ScreensTest {
 
     @Test fun `an album plays the tapped track, and goes on after the screen is gone`() {
         connect()
-        val service = startPlaybackService()
+        val service = service!!
         val track = { compose.onNode(hasText("March of the Snails") and isSelectable()) }
         ActivityScenario.launch(MainActivity::class.java).use {
             waitFor("Greatest Toots")
@@ -214,7 +282,6 @@ class ScreensTest {
         assertTrue(player.playWhenReady)
         assertEquals("March of the Snails", player.mediaMetadata.title.toString())
         assertEquals("The Royal Kazoo Ensemble", player.mediaMetadata.artist.toString())
-        service.onDestroy()
     }
 
     @Test fun `a shared text is saved to the library`() {

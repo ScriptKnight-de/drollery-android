@@ -142,4 +142,11 @@
     <string name="paste_hint">A link, text or picture you copied</string>
     <string name="choose_files_hint">Pictures, videos and sounds on this phone</string>
     <string name="take_photo_hint">With the camera, straight into your library</string>
+    <string name="fullscreen">Fullscreen</string>
+    <string name="exit_fullscreen">Leave fullscreen</string>
+    <string name="pause">Pause</string>
+    <string name="play_named">Play %1$s</string>
+    <string name="pause_named">Pause %1$s</string>
+    <string name="video">Video</string>
+    <string name="position">Position</string>
 </resources>

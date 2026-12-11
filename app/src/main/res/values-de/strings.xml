@@ -141,4 +141,11 @@
     <string name="paste_hint">Ein kopierter Link, Text oder ein Bild</string>
     <string name="choose_files_hint">Bilder, Videos und Töne auf diesem Handy</string>
     <string name="take_photo_hint">Mit der Kamera direkt in deine Bibliothek</string>
+    <string name="fullscreen">Vollbild</string>
+    <string name="exit_fullscreen">Vollbild beenden</string>
+    <string name="pause">Pause</string>
+    <string name="play_named">%1$s abspielen</string>
+    <string name="pause_named">%1$s anhalten</string>
+    <string name="video">Video</string>
+    <string name="position">Position</string>
 </resources>

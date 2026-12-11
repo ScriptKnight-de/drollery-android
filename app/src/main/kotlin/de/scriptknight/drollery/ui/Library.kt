@@ -45,7 +45,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import coil.request.ImageRequest
+import coil.request.repeatCount
+import coil.drawable.MovieDrawable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -152,6 +159,8 @@ fun LibraryScreen(
 ) {
     val palette = LocalPalette.current
     val cards = LocalContext.current.drollery.looks.look.cards
+    val player = rememberRemote()                       // sounds play right from their cards
+    val now = watch(player)
     Box(Modifier.fillMaxSize().wall()) {
         Column(Modifier.fillMaxSize()) {
             Header("Drollery") {
@@ -202,7 +211,12 @@ fun LibraryScreen(
                 }
                 itemsIndexed(model.items, key = { _, item -> item.id }) { index, item ->
                     if (index >= model.items.size - 12) LaunchedEffect(model.items.size) { model.more() }
-                    Tile(item, index, absolute) { onOpen(item) }
+                    val sound = item.url?.takeIf { item.kind == "audio" }?.let(absolute)
+                    Tile(
+                        item, index, absolute,
+                        playing = sound != null && now.current == sound && now.playing,
+                        onPlay = sound?.let { url -> { player?.playOrPause(url, item.title, (item.cardUrl ?: item.thumbUrl)?.let(absolute)); Unit } },
+                    ) { onOpen(item) }
                 }
             }
         }
@@ -213,9 +227,11 @@ fun LibraryScreen(
     }
 }
 
+private const val MOVING_GIF_BYTES = 15L * 1024 * 1024
+
 /** One card: the picture, what kind of thing it is, and its whole title. */
 @Composable
-private fun Tile(item: Item, index: Int, absolute: (String) -> String, onClick: () -> Unit) {
+private fun Tile(item: Item, index: Int, absolute: (String) -> String, playing: Boolean, onPlay: (() -> Unit)?, onClick: () -> Unit) {
     val palette = LocalPalette.current
     val playful = palette.style == Style.PLAYFUL
     // taped to the wall a little crooked, each its own way
@@ -225,7 +241,28 @@ private fun Tile(item: Item, index: Int, absolute: (String) -> String, onClick: 
             Box(Modifier.fillMaxWidth().aspectRatio(1f).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
                 val picture = item.cardUrl ?: item.thumbUrl
                 if (picture != null) AsyncImage(absolute(picture), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                if (item.isPlayable) Icon(Icons.Filled.PlayArrow, null, Modifier.size(40.dp).background(Color(0x99000000), CircleShape).padding(6.dp), tint = Color.White)
+                // a GIF moves right here, over its still picture while it loads; very big ones stay still
+                if (item.kind == "gif" && item.url != null && item.size <= MOVING_GIF_BYTES) {
+                    AsyncImage(
+                        ImageRequest.Builder(LocalContext.current).data(absolute(item.url!!)).repeatCount(MovieDrawable.REPEAT_INFINITE).build(),
+                        null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+                    )
+                }
+                if (onPlay != null) {
+                    // its own button: a tap here plays, a tap anywhere else on the card opens it
+                    val label = stringResource(if (playing) R.string.pause_named else R.string.play_named, item.title)
+                    Box(
+                        Modifier.size(60.dp).clip(CircleShape).background(if (playing) palette.accent else Color(0xB3000000))
+                            .clickable(onClick = onPlay).semantics { contentDescription = label },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        val tint = if (playing) palette.onAccent else Color.White
+                        if (playing) Icon(painterResource(R.drawable.ic_pause), null, Modifier.size(34.dp), tint = tint)
+                        else Icon(Icons.Filled.PlayArrow, null, Modifier.size(38.dp), tint = tint)
+                    }
+                } else if (item.isPlayable) {
+                    Icon(Icons.Filled.PlayArrow, null, Modifier.size(40.dp).background(Color(0x99000000), CircleShape).padding(6.dp), tint = Color.White)
+                }
             }
             Box(Modifier.fillMaxWidth().height(2.dp).background(palette.ink))
             Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {

@@ -1,5 +1,6 @@
 package de.scriptknight.drollery
 
+import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.media3.session.MediaSessionService
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import coil.Coil
@@ -33,6 +35,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -82,7 +85,12 @@ class ClippingTest {
         Coil.setImageLoader(ImageLoader.Builder(app).allowHardware(false).build())
     }
 
-    @After fun stop() = server.shutdown()
+    private var service: PlaybackService? = null
+
+    @After fun stop() {
+        service?.onDestroy()
+        server.shutdown()
+    }
 
     private fun eventually(what: String, check: () -> Boolean) {
         val end = System.currentTimeMillis() + 15_000
@@ -151,6 +159,10 @@ class ClippingTest {
     }
 
     @Test fun `the plus button opens the ways to clip`() {
+        // the library connects to the playback service as soon as it is shown
+        service = Robolectric.buildService(PlaybackService::class.java).create().get()
+        val name = ComponentName(app, PlaybackService::class.java)
+        shadowOf(app).setComponentNameAndServiceForBindService(name, service!!.onBind(Intent(MediaSessionService.SERVICE_INTERFACE).setComponent(name)))
         ActivityScenario.launch(MainActivity::class.java).use {
             eventually("the library is there") { compose.onAllNodesWithContentDescription("Clip something").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithContentDescription("Clip something").performSemanticsAction(SemanticsActions.OnClick)

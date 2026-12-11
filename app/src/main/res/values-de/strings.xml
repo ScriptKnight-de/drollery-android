@@ -148,4 +148,27 @@
     <string name="pause_named">%1$s anhalten</string>
     <string name="video">Video</string>
     <string name="position">Position</string>
+    <string name="soundboards">Soundboards</string>
+    <string name="boards_old_server">Aktualisiere Drollery auf deinem Server, um hier Soundboards zu nutzen.</string>
+    <string name="boards_none">Noch keine Soundboards. Ein Soundboard ist deine eigene Sammlung von Tönen, in der Reihenfolge, die du willst.</string>
+    <string name="sounds_n">Töne: %1$d</string>
+    <string name="new_board">Neues Soundboard</string>
+    <string name="board_name">Name</string>
+    <string name="create">Erstellen</string>
+    <string name="done_editing">Fertig</string>
+    <string name="board_empty">Dieses Soundboard ist leer.</string>
+    <string name="add_sounds">Töne hinzufügen</string>
+    <string name="stop_named">%1$s stoppen</string>
+    <string name="arrange_hint">Ziehe einen Ton am Griff an eine andere Stelle oder nutze die Pfeile.</string>
+    <string name="no_other_sounds">Keine weiteren Töne passen</string>
+    <string name="add_named">%1$s hinzufügen</string>
+    <string name="rename">Umbenennen</string>
+    <string name="delete_board">Soundboard löschen</string>
+    <string name="delete_board_ask">Das Soundboard „%1$s“ löschen? Die Töne bleiben in deiner Bibliothek.</string>
+    <string name="drag_named">%1$s ziehen</string>
+    <string name="up_named">%1$s nach oben</string>
+    <string name="down_named">%1$s nach unten</string>
+    <string name="remove_named">%1$s entfernen</string>
+    <string name="add_to_board">Zum Soundboard</string>
+    <string name="added_to">Zu %1$s hinzugefügt</string>
 </resources>

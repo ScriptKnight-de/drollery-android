@@ -59,6 +59,33 @@ class Drollery(val base: String, private val key: String, client: OkHttpClient =
         if (e.status == 404) null else throw e
     }
 
+    /** The soundboards; null when the server is too old to have an API for them (before Drollery 0.28). */
+    fun boards(): List<Board>? = try {
+        parsed(call(request("/api/v1/boards").build())) { text ->
+            val list = JSONObject(text).getJSONArray("boards")
+            (0 until list.length()).map { list.getJSONObject(it).let { b -> Board(b.getInt("id"), b.getString("name"), b.getInt("sounds")) } }
+        }
+    } catch (e: DrolleryException) {
+        if (e.status == 404) null else throw e
+    }
+
+    fun board(id: Int): BoardSounds = parsed(call(request("/api/v1/boards/$id").build())) { boardSounds(JSONObject(it)) }
+
+    fun createBoard(name: String): BoardSounds =
+        parsed(call(request("/api/v1/boards").post(JSONObject().put("name", name).json()).build())) { boardSounds(JSONObject(it)) }
+
+    /** Rename a soundboard, and/or say exactly which sounds are on it, in order. */
+    fun changeBoard(id: Int, name: String? = null, sounds: List<Int>? = null): BoardSounds {
+        val body = JSONObject()
+        name?.let { body.put("name", it) }
+        sounds?.let { body.put("sounds", JSONArray(it)) }
+        return parsed(call(request("/api/v1/boards/$id").patch(body.json()).build())) { boardSounds(JSONObject(it)) }
+    }
+
+    fun deleteBoard(id: Int) {
+        call(request("/api/v1/boards/$id").delete().build())
+    }
+
     fun update(id: Int, title: String? = null, description: String? = null, tags: List<String>? = null, people: List<Int>? = null): Item {
         val body = JSONObject()
         title?.let { body.put("title", it) }

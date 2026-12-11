@@ -149,4 +149,27 @@
     <string name="pause_named">Pause %1$s</string>
     <string name="video">Video</string>
     <string name="position">Position</string>
+    <string name="soundboards">Soundboards</string>
+    <string name="boards_old_server">Update Drollery on your server to use soundboards here.</string>
+    <string name="boards_none">No soundboards yet. A soundboard is your own collection of sounds, in the order you want them.</string>
+    <string name="sounds_n">Sounds: %1$d</string>
+    <string name="new_board">New soundboard</string>
+    <string name="board_name">Name</string>
+    <string name="create">Create</string>
+    <string name="done_editing">Done</string>
+    <string name="board_empty">This soundboard is empty.</string>
+    <string name="add_sounds">Add sounds</string>
+    <string name="stop_named">Stop %1$s</string>
+    <string name="arrange_hint">Drag a sound by its handle to move it, or use the arrows.</string>
+    <string name="no_other_sounds">No other sounds match</string>
+    <string name="add_named">Add %1$s</string>
+    <string name="rename">Rename</string>
+    <string name="delete_board">Delete soundboard</string>
+    <string name="delete_board_ask">Delete the soundboard “%1$s”? The sounds stay in your library.</string>
+    <string name="drag_named">Drag %1$s</string>
+    <string name="up_named">Move %1$s up</string>
+    <string name="down_named">Move %1$s down</string>
+    <string name="remove_named">Remove %1$s</string>
+    <string name="add_to_board">Add to soundboard</string>
+    <string name="added_to">Added to %1$s</string>
 </resources>

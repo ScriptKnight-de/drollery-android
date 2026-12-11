@@ -38,6 +38,18 @@ class LiveTest {
             assertTrue(first.length() > 1000)
         }
 
+        val sounds = api.items(kind = "audio").take(3).map { it.id }
+        if (api.boards() != null && sounds.size == 3) {
+            val board = api.createBoard("App test board")
+            try {
+                assertEquals(sounds, api.changeBoard(board.id, sounds = sounds).sounds.map { it.id })
+                assertEquals(sounds.reversed(), api.changeBoard(board.id, sounds = sounds.reversed()).sounds.map { it.id })
+                assertEquals(3, api.boards()!!.single { it.id == board.id }.count)
+            } finally {
+                api.deleteBoard(board.id)
+            }
+        }
+
         // a 1x1 PNG
         val png = Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
         val made = api.upload("from-the-app-test.png", png.toRequestBody("image/png".toMediaType()), Details(title = "App test", tags = listOf("apptest")))

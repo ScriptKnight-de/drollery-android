@@ -155,6 +155,7 @@ fun LibraryScreen(
     onOpen: (Item) -> Unit,
     onAdd: () -> Unit,
     onSettings: () -> Unit,
+    onBoards: () -> Unit,
     grid: LazyGridState = rememberLazyGridState(),
 ) {
     val palette = LocalPalette.current
@@ -164,6 +165,7 @@ fun LibraryScreen(
     Box(Modifier.fillMaxSize().wall()) {
         Column(Modifier.fillMaxSize()) {
             Header("Drollery") {
+                IconButton(onClick = onBoards) { Icon(painterResource(R.drawable.ic_boards), stringResource(R.string.soundboards)) }
                 IconButton(onClick = { model.reload() }) { Icon(Icons.Filled.Refresh, stringResource(R.string.refresh)) }
                 IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, stringResource(R.string.settings)) }
             }

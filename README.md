@@ -30,6 +30,10 @@ to a messenger, create a **share link**, edit, delete, or open it in the browser
 controls and cover on the lock screen, in the notification and on your headset. It pauses for calls and when you unplug
 headphones. Videos pause when you leave.
 
+**Soundboards.** The button at the top of the library opens your boards. Tap a pad to play its sound, tap again to stop.
+Press the pencil to add sounds, drag them into order, rename or delete a board; or add a sound from its own page. Boards
+are shared with the web app. This needs Drollery 0.28 or newer on the server.
+
 **Clip from inside the app.** The **+** button: paste from the clipboard, choose files, take a photo, or type a link.
 
 **Make it yours.** Under *Settings*: light, dark or like the phone; the three styles of the web app (Playful, Plain,

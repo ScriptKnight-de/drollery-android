@@ -2,6 +2,8 @@ package de.scriptknight.drollery
 
 import android.content.ComponentName
 import android.content.Intent
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.geometry.Offset
 import java.util.Collections
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import android.content.pm.ActivityInfo
@@ -209,6 +211,57 @@ class ScreensTest {
             press("Pause Victory fanfare")
             eventually("paused") { has("Play Victory fanfare") }
             assertFalse(player.playWhenReady)
+        }
+    }
+
+    @Test fun `a soundboard is built, arranged by button and by dragging, and played`() {
+        connect()
+        val api = app.api!!
+        api.boards()!!.filter { it.name == "Test board" }.forEach { api.deleteBoard(it.id) }
+        val board = api.createBoard("Test board")
+        val sounds = api.items(kind = "audio")
+        val (first, second, third) = sounds.take(3)
+        fun onServer() = api.board(board.id).sounds.map { it.title }
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use {
+                waitFor("Greatest Toots")
+                press("Soundboards")
+                waitFor("Test board")
+                tap("Test board").performSemanticsAction(SemanticsActions.OnClick)
+                waitFor("This soundboard is empty.")
+                tap("Add sounds").performSemanticsAction(SemanticsActions.OnClick)
+                for (sound in listOf(first, second, third)) {
+                    eventually("${sound.title} is offered") { has("Add ${sound.title}") }
+                    press("Add ${sound.title}")
+                    eventually("${sound.title} is on the board") { has("Remove ${sound.title}") }
+                }
+                eventually("the server has all three") { onServer() == listOf(first.title, second.title, third.title) }
+
+                press("Move ${first.title} down")
+                eventually("moved by button") { onServer() == listOf(second.title, first.title, third.title) }
+
+                // drag the last one to the top
+                described("Drag ${third.title}").performTouchInput {
+                    down(center)
+                    repeat(20) { moveBy(Offset(0f, -height / 5f * 1f)) ; advanceEventTime(20) }
+                    up()
+                }
+                eventually("moved by dragging") { onServer() == listOf(third.title, second.title, first.title) }
+                picture("19-board-edit")
+
+                press("Done")
+                eventually("the pads are back") { has("Play ${second.title}") }
+                press("Play ${second.title}")
+                eventually("it sounds") { has("Stop ${second.title}") }
+                picture("20-board")
+                val player = service!!.sessions.single().player
+                assertEquals(second.title, player.mediaMetadata.title.toString())
+                press("Stop ${second.title}")
+                eventually("it stopped") { has("Play ${second.title}") }
+                assertFalse(player.playWhenReady)
+            }
+        } finally {
+            api.deleteBoard(board.id)
         }
     }
 

@@ -60,7 +60,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class Ask { NONE, LINK, EDIT, DELETE }
+private enum class Ask { NONE, LINK, EDIT, DELETE, BOARD }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -147,6 +147,7 @@ fun DetailScreen(id: Int, api: Drollery, onBack: () -> Unit, onChanged: () -> Un
                     }) { Text(stringResource(R.string.send_file)) }
                 }
                 PrimaryButton(enabled = busy.isEmpty(), onClick = { ask = Ask.LINK }) { Text(stringResource(R.string.share_link)) }
+                if (it.kind == "audio") SecondaryButton(onClick = { ask = Ask.BOARD }) { Text(stringResource(R.string.add_to_board)) }
                 SecondaryButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(api.itemPage(it.id)))) }) { Text(stringResource(R.string.open_browser)) }
                 SecondaryButton(onClick = { ask = Ask.EDIT }) { Text(stringResource(R.string.edit)) }
                 SecondaryButton(onClick = { ask = Ask.DELETE }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
@@ -166,6 +167,7 @@ fun DetailScreen(id: Int, api: Drollery, onBack: () -> Unit, onChanged: () -> Un
     val current = item ?: return
     when (ask) {
         Ask.NONE -> {}
+        Ask.BOARD -> AddToBoard(api, current) { ask = Ask.NONE }
         Ask.LINK -> AlertDialog(
             onDismissRequest = { ask = Ask.NONE },
             title = { Text(stringResource(R.string.link_for)) },

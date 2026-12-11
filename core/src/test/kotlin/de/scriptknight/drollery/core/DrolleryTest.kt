@@ -69,6 +69,22 @@ class DrolleryTest {
         assertEquals("/thumb/5?v=1700000099000", after.thumbUrl)
     }
 
+    @Test fun `soundboards are listed and rearranged`() {
+        answer("""{"boards":[{"id":2,"name":"Office","sounds":3}]}""")
+        answer("""{"id":2,"name":"Office","sounds":[$itemJson]}""")
+        assertEquals(listOf(Board(2, "Office", 3)), api.boards())
+        assertEquals("Toots", api.changeBoard(2, sounds = listOf(5, 4)).sounds.single().title)
+        server.takeRequest()
+        val sent = server.takeRequest()
+        assertEquals("PATCH", sent.method)
+        assertEquals("""{"sounds":[5,4]}""", sent.body.readUtf8())
+    }
+
+    @Test fun `an older server has no soundboards`() {
+        answer("""{"detail":"Not Found"}""", 404)
+        assertNull(api.boards())
+    }
+
     @Test fun `the tracks of an album`() {
         answer("""{"artist":"Jesters","subtype":"audiobook","tracks":[{"id":3,"position":1,"title":"One","duration":null,"mime":"audio/mpeg","size":5,"url":"/albums/5/track/3"}]}""")
         val album = api.album(5)!!

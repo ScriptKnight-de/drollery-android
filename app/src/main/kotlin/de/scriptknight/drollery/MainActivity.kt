@@ -48,6 +48,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.FileProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
+import de.scriptknight.drollery.ui.BoardScreen
+import de.scriptknight.drollery.ui.BoardsScreen
 import de.scriptknight.drollery.ui.DetailScreen
 import de.scriptknight.drollery.ui.DrolleryTheme
 import de.scriptknight.drollery.ui.LibraryModel
@@ -65,6 +67,7 @@ class MainActivity : ComponentActivity() {
 
 private const val LIBRARY = 0
 private const val SETTINGS = -1
+private const val BOARDS = -2
 
 @Composable
 private fun Root() {
@@ -74,6 +77,7 @@ private fun Root() {
     var connected by rememberSaveable { mutableStateOf(context.drollery.settings.configured) }
     var screen by rememberSaveable { mutableStateOf(LIBRARY) }            // LIBRARY, SETTINGS, or the id of the open item
     var adding by rememberSaveable { mutableStateOf(false) }
+    var board by rememberSaveable { mutableStateOf(0) }                    // the open soundboard; 0 = the list of them
 
     val api = if (connected) context.drollery.api else null
     if (api == null) {
@@ -93,12 +97,15 @@ private fun Root() {
         if (uris.isNotEmpty()) clip.launch(shareIntent(context, uris))
     }
 
-    BackHandler(enabled = screen != LIBRARY) { screen = LIBRARY }
+    BackHandler(enabled = screen != LIBRARY) { if (screen == BOARDS && board != 0) board = 0 else screen = LIBRARY }
     when (screen) {
         LIBRARY -> LibraryScreen(
             library, api::absolute, { context.explain(it) },
-            onOpen = { screen = it.id }, onAdd = { adding = true }, onSettings = { screen = SETTINGS }, grid = grid,
+            onOpen = { screen = it.id }, onAdd = { adding = true }, onSettings = { screen = SETTINGS },
+            onBoards = { board = 0; screen = BOARDS }, grid = grid,
         )
+        BOARDS -> if (board == 0) BoardsScreen(api, onBack = { screen = LIBRARY }, onOpen = { board = it })
+        else BoardScreen(api, board, onBack = { board = 0 })
         SETTINGS -> SettingsScreen(
             onBack = { screen = LIBRARY },
             onConnected = { screen = LIBRARY },

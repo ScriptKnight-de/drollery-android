@@ -33,6 +33,12 @@ data class Track(val id: Int, val position: Int, val title: String, val duration
 
 data class Album(val artist: String, val audiobook: Boolean, val tracks: List<Track>)
 
+/** A soundboard in the list: its name and how many sounds it holds. */
+data class Board(val id: Int, val name: String, val count: Int)
+
+/** A soundboard opened: its sounds in the order chosen for them. */
+data class BoardSounds(val id: Int, val name: String, val sounds: List<Item>)
+
 data class Me(val username: String, val version: String)
 data class Person(val id: Int, val name: String)
 data class Uploaded(val id: Int, val created: Boolean)
@@ -71,6 +77,11 @@ private fun versioned(path: String?, o: JSONObject): String? {
     if (path == null) return null
     val stamp = (o.optDouble("updated_at", 0.0) * 1000).toLong()
     return if (stamp > 0) "$path${if ('?' in path) '&' else '?'}v=$stamp" else path
+}
+
+internal fun boardSounds(o: JSONObject): BoardSounds {
+    val list = o.getJSONArray("sounds")
+    return BoardSounds(o.getInt("id"), o.text("name"), (0 until list.length()).map { item(list.getJSONObject(it)) })
 }
 
 internal fun item(o: JSONObject) = Item(

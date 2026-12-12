@@ -218,4 +218,17 @@
     <string name="keep_tag">Keep as your tag</string>
     <string name="edit_people">Edit people</string>
     <string name="tags_edit">Edit tags</string>
+    <string name="birthday">Birthday</string>
+    <string name="pick_date">Pick</string>
+    <string name="gender">Gender</string>
+    <string name="gender_female">Female</string>
+    <string name="gender_male">Male</string>
+    <string name="gender_nonbinary">Non-binary</string>
+    <string name="gender_other">Other</string>
+    <string name="social_link">Social media link</string>
+    <string name="picture">Picture</string>
+    <string name="choose_picture">Choose a picture</string>
+    <string name="change_picture">Change</string>
+    <string name="remove_picture">Remove</string>
+    <string name="picture_link">or the address of a picture</string>
 </resources>

@@ -39,7 +39,7 @@ AI steps or delete them (a delete can be undone for a minute). **Tags** are type
 library, and a tag on an item's page is removed by a tap. **People** are in the menu next to the refresh button, next to
 the soundboards, and can be created there or while choosing. **Tasks** on an item's page start tagging, transcribing or the
 online search for album and movie details. Pull the library down at the top to refresh it. All of this needs Drollery 0.29
-or newer on the server.
+or newer on the server (0.29.1 for the pictures of people and the full form for a new person).
 
 **Clip from inside the app.** The **+** button: paste from the clipboard, choose files, take a photo, or type a link.
 

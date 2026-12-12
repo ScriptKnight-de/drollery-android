@@ -145,7 +145,7 @@ class Drollery(val base: String, private val key: String, client: OkHttpClient =
         val url = "$base/api/v1/people".toHttpUrl().newBuilder().addQueryParameter("q", query).addQueryParameter("limit", limit.toString()).build()
         return parsed(call(Request.Builder().url(url).build())) { text ->
             val list = JSONArray(text)
-            (0 until list.length()).map { list.getJSONObject(it).let { p -> Person(p.getInt("id"), p.getString("name")) } }
+            (0 until list.length()).map { list.getJSONObject(it).let { p -> Person(p.getInt("id"), p.getString("name"), p.optString("picture_url", "").ifEmpty { null }.takeIf { !p.isNull("picture_url") }) } }
         }
     }
 
@@ -167,9 +167,22 @@ class Drollery(val base: String, private val key: String, client: OkHttpClient =
         JSONObject(it).getInt("restored")
     }
 
-    fun createPerson(name: String, firstName: String = "", surname: String = ""): Person {
+    /** Make a person. [birthday] is YYYY-MM-DD, [gender] female, male, nonbinary or other; [pictureUrl] is fetched by the server. */
+    fun createPerson(
+        name: String, firstName: String = "", surname: String = "", birthday: String = "", gender: String = "", link: String = "", pictureUrl: String = "",
+    ): Person {
         val body = JSONObject().put("name", name.trim()).put("first_name", firstName.trim()).put("surname", surname.trim())
-        return parsed(newer(request("/api/v1/people").post(body.json()).build())) { JSONObject(it).let { p -> Person(p.getInt("id"), p.getString("name")) } }
+        if (birthday.isNotBlank()) body.put("birthday", birthday.trim())
+        if (gender.isNotBlank()) body.put("gender", gender)
+        if (link.isNotBlank()) body.put("link", link.trim())
+        if (pictureUrl.isNotBlank()) body.put("picture_url", pictureUrl.trim())
+        return parsed(newer(request("/api/v1/people").post(body.json()).build())) { JSONObject(it).let { p -> Person(p.getInt("id"), p.getString("name"), if (p.isNull("picture_url")) null else p.optString("picture_url").ifEmpty { null }) } }
+    }
+
+    /** Give a person a picture from a file (needs Drollery 0.29.1). */
+    fun setPersonPicture(id: Int, name: String, content: RequestBody) {
+        val form = MultipartBody.Builder().setType(MultipartBody.FORM).addFormDataPart("file", name, content).build()
+        call(request("/api/v1/people/$id/picture").post(form).build())
     }
 
     /** Start an AI step by hand ("transcribe", "describe"). Returns what was queued: empty when no model is set up for it. */
@@ -221,7 +234,7 @@ class Drollery(val base: String, private val key: String, client: OkHttpClient =
     private fun newer(request: Request): String = try {
         call(request)
     } catch (e: DrolleryException) {
-        if (e.status == 405) throw DrolleryException(405, "This needs a newer Drollery server (0.29 or later)", e) else throw e
+        if (e.status == 405) throw DrolleryException(405, "This needs a newer Drollery server (0.29.1 or later)", e) else throw e
     }
 
     private fun call(request: Request): String = execute(request) { it.body?.string().orEmpty() }

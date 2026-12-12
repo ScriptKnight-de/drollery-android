@@ -217,4 +217,17 @@
     <string name="keep_tag">Als eigenen Tag behalten</string>
     <string name="edit_people">Personen bearbeiten</string>
     <string name="tags_edit">Tags bearbeiten</string>
+    <string name="birthday">Geburtstag</string>
+    <string name="pick_date">Wählen</string>
+    <string name="gender">Geschlecht</string>
+    <string name="gender_female">Weiblich</string>
+    <string name="gender_male">Männlich</string>
+    <string name="gender_nonbinary">Nicht-binär</string>
+    <string name="gender_other">Andere</string>
+    <string name="social_link">Link zu sozialen Medien</string>
+    <string name="picture">Bild</string>
+    <string name="choose_picture">Bild auswählen</string>
+    <string name="change_picture">Ändern</string>
+    <string name="remove_picture">Entfernen</string>
+    <string name="picture_link">oder die Adresse eines Bildes</string>
 </resources>

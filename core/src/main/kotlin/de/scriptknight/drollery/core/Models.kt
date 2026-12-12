@@ -42,7 +42,8 @@ data class Board(val id: Int, val name: String, val count: Int)
 data class BoardSounds(val id: Int, val name: String, val sounds: List<Item>)
 
 data class Me(val username: String, val version: String)
-data class Person(val id: Int, val name: String)
+/** [picture] is the path of the person's small portrait on the server, if they have one. */
+data class Person(val id: Int, val name: String, val picture: String? = null)
 
 /** What a bulk action did: items changed, ids that were not there, and the token that takes a delete back. */
 data class Bulk(val done: Int, val gone: Int, val undo: String?)
@@ -111,5 +112,5 @@ internal fun item(o: JSONObject) = Item(
     url = versioned(o.textOrNull("url"), o),
     thumbUrl = versioned(o.textOrNull("thumb_url"), o),
     cardUrl = versioned(o.textOrNull("card_url"), o),
-    people = o.optJSONArray("people")?.let { list -> (0 until list.length()).map { Person(list.getJSONObject(it).getInt("id"), list.getJSONObject(it).optString("name")) } }.orEmpty(),
+    people = o.optJSONArray("people")?.let { list -> (0 until list.length()).map { list.getJSONObject(it).let { p -> Person(p.getInt("id"), p.optString("name"), if (p.isNull("picture_url")) null else p.optString("picture_url").ifEmpty { null }) } } }.orEmpty(),
 )

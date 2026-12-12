@@ -171,7 +171,7 @@ fun DetailScreen(id: Int, api: Drollery, onBack: () -> Unit, onChanged: () -> Un
                 } else SecondaryButton(onClick = { adding = true }) { Text(stringResource(R.string.add_tag)) }
             }
             Panel(heading = stringResource(R.string.people)) {
-                if (it.people.isNotEmpty()) Text(it.people.joinToString(", ") { p -> p.name })
+                if (it.people.isNotEmpty()) PeopleRow(it.people, api)
                 SecondaryButton(onClick = { ask = Ask.PEOPLE }) { Text(stringResource(R.string.edit_people)) }
             }
             TaskButtons(api, it, onMessage = { m -> Toast.makeText(context, m, Toast.LENGTH_LONG).show() }, onFailure = { e -> error = context.explain(e) }, onLookup = { ask = Ask.LOOKUP })

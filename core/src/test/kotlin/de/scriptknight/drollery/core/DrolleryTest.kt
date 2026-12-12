@@ -72,13 +72,25 @@ class DrolleryTest {
         assertEquals(listOf("details"), api.takeOver(5, "abc", listOf("details")))
     }
 
+    @Test fun `a person is sent with every field and then gets a picture`() {
+        answer("""{"id":7,"name":"Grace"}""", 201)
+        api.createPerson("Grace", "Grace", "Hopper", "1906-12-09", "female", "https://example.org/g", "https://example.org/g.jpg")
+        val body = JSONObject(server.takeRequest().body.readUtf8())
+        assertEquals(setOf("name", "first_name", "surname", "birthday", "gender", "link", "picture_url"), body.keySet())
+        answer("""{"id":7,"picture_url":"/people/7/picture"}""")
+        api.setPersonPicture(7, "g.png", "x".toRequestBody("image/png".toMediaType()))
+        val sent = server.takeRequest()
+        assertEquals("/api/v1/people/7/picture", sent.path)
+        assert(sent.getHeader("Content-Type")!!.startsWith("multipart/form-data"))
+    }
+
     @Test fun `an old server is told apart from other errors, and a single item lists its people`() {
         answer("""{"detail":"Method Not Allowed"}""", 405)
         val e = assertFailsWith<DrolleryException> { api.bulk(listOf(1), "delete") }
         assertEquals(405, e.status)
         assert("newer" in e.message!!)
-        answer("""{"id":5,"kind":"image","title":"x","people":[{"id":3,"name":"Ada"}],"updated_at":1.0}""")
-        assertEquals(listOf(Person(3, "Ada")), api.item(5).people)
+        answer("""{"id":5,"kind":"image","title":"x","people":[{"id":3,"name":"Ada","picture_url":"/people/3/picture?v=1"},{"id":4,"name":"Bo","picture_url":null}],"updated_at":1.0}""")
+        assertEquals(listOf(Person(3, "Ada", "/people/3/picture?v=1"), Person(4, "Bo")), api.item(5).people)
     }
 
     @Test fun `a link is sent with only what was filled in`() {

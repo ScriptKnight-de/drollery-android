@@ -412,7 +412,8 @@ private fun DetailsForm(draft: Draft, model: ClipModel) {
             if (model.knownPeople.isNotEmpty()) {
                 Text(stringResource(R.string.people), style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (person in model.knownPeople) FilterChip(selected = person in model.people, onClick = { model.toggle(person) }, label = { Text(person.name) })
+                    for (person in model.knownPeople) FilterChip(selected = person in model.people, onClick = { model.toggle(person) }, label = { Text(person.name) },
+                        leadingIcon = LocalContext.current.drollery.api?.let { server -> { Avatar(person, server, 22.dp) } })
                 }
             }
         }

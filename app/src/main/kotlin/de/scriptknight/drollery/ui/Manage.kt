@@ -1,5 +1,6 @@
 package de.scriptknight.drollery.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -15,6 +16,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
+import de.scriptknight.drollery.body
+import de.scriptknight.drollery.describeFile
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -112,7 +120,7 @@ fun PeopleChooser(api: Drollery, chosen: List<Int>, known: List<Person>, onChang
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             for (person in shown) FilterChip(
                 selected = person.id in chosen, onClick = { onChange(if (person.id in chosen) chosen - person.id else chosen + person.id) },
-                label = { Text(person.name) },
+                label = { Text(person.name) }, leadingIcon = { Avatar(person, api, 22.dp) },
             )
         }
         val typed = query.trim()
@@ -129,7 +137,10 @@ fun PeopleChooser(api: Drollery, chosen: List<Int>, known: List<Person>, onChang
     }
 }
 
-/** The people of the server, and a place to make a new one. */
+private val GENDERS = listOf("female" to R.string.gender_female, "male" to R.string.gender_male, "nonbinary" to R.string.gender_nonbinary, "other" to R.string.gender_other)
+
+/** The people of the server, and the form for a new one with every field the web app has, picture included. */
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun PeopleScreen(api: Drollery, onBack: () -> Unit) {
     val context = LocalContext.current
@@ -137,13 +148,37 @@ fun PeopleScreen(api: Drollery, onBack: () -> Unit) {
     var alias by remember { mutableStateOf("") }
     var first by remember { mutableStateOf("") }
     var last by remember { mutableStateOf("") }
+    var birthday by remember { mutableStateOf("") }
+    var gender by remember { mutableStateOf("") }
+    var link by remember { mutableStateOf("") }
+    var pictureUrl by remember { mutableStateOf("") }
+    var picture by remember { mutableStateOf<android.net.Uri?>(null) }
+    var picking by remember { mutableStateOf(false) }
     var all by remember { mutableStateOf(listOf<Person>()) }
     var query by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
     var failed by remember { mutableStateOf(false) }
-    LaunchedEffect(query) {
+    var busy by remember { mutableStateOf(false) }
+    val choose = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { if (it != null) picture = it }
+    LaunchedEffect(query, message) {
         delay(200)
-        runCatching { withContext(Dispatchers.IO) { api.people(query.trim(), 50) } }.onSuccess { all = it }.onFailure { message = context.explain(it); failed = true }
+        runCatching { withContext(Dispatchers.IO) { api.people(query.trim(), 50) } }.onSuccess { all = it }
+    }
+    fun save() {
+        busy = true
+        scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val person = api.createPerson(alias, first, last, birthday, gender, link, if (picture == null) pictureUrl else "")
+                    picture?.let { uri -> context.describeFile(uri).let { f -> api.setPersonPicture(person.id, f.name, context.body(f)) } }
+                    person
+                }
+            }.onSuccess {
+                message = context.getString(R.string.person_added, it.name); failed = false
+                alias = ""; first = ""; last = ""; birthday = ""; gender = ""; link = ""; pictureUrl = ""; picture = null
+            }.onFailure { message = context.explain(it); failed = true }
+            busy = false
+        }
     }
     Column(Modifier.fillMaxSize().wall()) {
         Header(stringResource(R.string.people), navigation = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } })
@@ -152,21 +187,47 @@ fun PeopleScreen(api: Drollery, onBack: () -> Unit) {
                 OutlinedTextField(alias, { alias = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.alias)) }, singleLine = true)
                 OutlinedTextField(first, { first = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.first_name)) }, singleLine = true)
                 OutlinedTextField(last, { last = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.surname)) }, singleLine = true)
-                PrimaryButton(enabled = alias.isNotBlank() || first.isNotBlank() || last.isNotBlank(), onClick = {
-                    scope.launch {
-                        runCatching { withContext(Dispatchers.IO) { api.createPerson(alias, first, last) } }
-                            .onSuccess { message = context.getString(R.string.person_added, it.name); failed = false; alias = ""; first = ""; last = ""; all = listOf(it) + all }
-                            .onFailure { message = context.explain(it); failed = true }
-                    }
-                }) { Text(stringResource(R.string.create)) }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(birthday, { birthday = it }, Modifier.weight(1f), label = { Text(stringResource(R.string.birthday)) }, placeholder = { Text("YYYY-MM-DD") }, singleLine = true)
+                    SecondaryButton(onClick = { picking = true }) { Text(stringResource(R.string.pick_date)) }
+                }
+                Text(stringResource(R.string.gender), style = MaterialTheme.typography.labelLarge)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for ((value, label) in GENDERS) FilterChip(selected = gender == value, onClick = { gender = if (gender == value) "" else value }, label = { Text(stringResource(label)) })
+                }
+                OutlinedTextField(link, { link = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.social_link)) }, singleLine = true)
+                Text(stringResource(R.string.picture), style = MaterialTheme.typography.labelLarge)
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    picture?.let { coil.compose.AsyncImage(it, null, Modifier.size(64.dp).clip(androidx.compose.foundation.shape.CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop) }
+                    SecondaryButton(onClick = { choose.launch("image/*") }) { Text(stringResource(if (picture == null) R.string.choose_picture else R.string.change_picture)) }
+                    if (picture != null) TextButton(onClick = { picture = null }) { Text(stringResource(R.string.remove_picture)) }
+                }
+                if (picture == null) OutlinedTextField(pictureUrl, { pictureUrl = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.picture_link)) }, singleLine = true)
+                PrimaryButton(enabled = !busy && (alias.isNotBlank() || first.isNotBlank() || last.isNotBlank()), onClick = ::save) { Text(stringResource(R.string.create)) }
                 if (message.isNotEmpty()) Text(message, color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
             }
             Panel(heading = stringResource(R.string.people)) {
                 OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.search_people)) }, singleLine = true)
                 if (all.isEmpty()) Text(stringResource(R.string.no_people))
-                for (person in all) Text(person.name, Modifier.fillMaxWidth().padding(vertical = 6.dp), style = MaterialTheme.typography.bodyLarge)
+                for (person in all) Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Avatar(person, api, 40.dp)
+                    Text(person.name, style = MaterialTheme.typography.bodyLarge)
+                }
             }
         }
+    }
+    if (picking) {
+        val state = rememberDatePickerState()
+        DatePickerDialog(
+            onDismissRequest = { picking = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    state.selectedDateMillis?.let { birthday = java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneOffset.UTC).toLocalDate().toString() }
+                    picking = false
+                }) { Text(stringResource(R.string.save)) }
+            },
+            dismissButton = { TextButton(onClick = { picking = false }) { Text(stringResource(R.string.cancel)) } },
+        ) { DatePicker(state) }
     }
 }
 
@@ -359,5 +420,29 @@ fun SelectionBar(model: LibraryModel, explain: (Throwable) -> String, modifier: 
             confirmButton = { TextButton(enabled = !busy, onClick = { run("delete") }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) } },
             dismissButton = { TextButton(onClick = close) { Text(stringResource(R.string.cancel)) } },
         )
+    }
+}
+
+/** A person's small round portrait, or their first letter when there is none. */
+@Composable
+fun Avatar(person: Person, api: Drollery, size: androidx.compose.ui.unit.Dp = 28.dp) {
+    val shape = androidx.compose.foundation.shape.CircleShape
+    val picture = person.picture
+    if (picture != null) coil.compose.AsyncImage(
+        api.absolute(picture), null, Modifier.size(size).clip(shape), contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+    ) else androidx.compose.foundation.layout.Box(
+        Modifier.size(size).clip(shape).background(LocalPalette.current.accent), contentAlignment = androidx.compose.ui.Alignment.Center,
+    ) { Text(person.name.take(1).uppercase(), color = LocalPalette.current.onAccent, style = MaterialTheme.typography.labelLarge) }
+}
+
+/** The people on an item, each with a small portrait. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun PeopleRow(people: List<Person>, api: Drollery) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (person in people) Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Avatar(person, api, 36.dp)
+            Text(person.name)
+        }
     }
 }

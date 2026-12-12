@@ -268,7 +268,10 @@ fun LibraryScreen(
                     ) { if (selecting) model.toggle(item.id) else onOpen(item) }
                 }
             }
-            PullToRefreshContainer(pull, Modifier.align(Alignment.TopCenter))
+            // the indicator rests as a small dot at the top when nothing is pulled: only draw it while pulling or loading
+            if (pull.progress > 0f || pull.isRefreshing) PullToRefreshContainer(
+                pull, Modifier.align(Alignment.TopCenter), containerColor = palette.panel, contentColor = palette.accent,
+            )
             }
         }
         if (selecting) SelectionBar(model, explain, Modifier.align(Alignment.BottomCenter))

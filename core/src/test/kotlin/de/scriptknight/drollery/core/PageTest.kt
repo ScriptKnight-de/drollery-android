@@ -52,6 +52,14 @@ class PageTest {
         assertTrue(lookAt("http://127.0.0.1:1/").problem)
     }
 
+    @Test fun `a Google Images link leads to the picture and the page it sits on`() {
+        val link = "https://www.google.com/imgres?imgurl=https%3A%2F%2Fexample.org%2Fbig.jpg&imgrefurl=https%3A%2F%2Fexample.org%2Fpost&tbnid=x"
+        assertEquals("https://example.org/big.jpg" to "https://example.org/post", googleImage(link))
+        assertEquals(null to "https://example.org/a", googleImage("https://www.google.de/url?q=https://example.org/a&sa=U"))
+        assertEquals(null, googleImage("https://example.org/imgres?imgurl=https://example.org/b.jpg"))
+        assertEquals(null, googleImage("https://www.google.com/search?q=cats&udm=2"))
+    }
+
     @Test fun `files the library cannot take are caught before they are sent`() {
         assertNull(unfit("photo.HEIC", 10))
         assertNull(unfit("clip.mp4", -1))                      // size unknown: let the server decide

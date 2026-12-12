@@ -82,6 +82,14 @@ private fun largest(img: Element, attribute: String): String? {
  * is not an error: the link can still be saved as it is, and the server tries its own ways.
  */
 fun lookAt(address: String, client: OkHttpClient = OkHttpClient()): Page {
+    val wrapped = googleImage(address)
+    if (wrapped != null) {                                               // Google Images: the picture, then the page it sits on
+        val (picture, source) = wrapped
+        val page = if (source != null) lookAt(source, client) else Page("", emptyList())
+        val first = picture?.let { Asset(it, "image", it, "") }
+        val assets = (listOfNotNull(first) + page.assets.filter { it.url != picture }).take(MOST)
+        return page.copy(assets = assets, problem = page.problem && assets.isEmpty())
+    }
     val limited = client.newBuilder().callTimeout(20, TimeUnit.SECONDS).build()
     return try {
         val request = Request.Builder().url(address)
@@ -90,6 +98,8 @@ fun lookAt(address: String, client: OkHttpClient = OkHttpClient()): Page {
         limited.newCall(request).execute().use { response ->
             val body = response.body
             if (!response.isSuccessful || body == null) return Page("", emptyList(), problem = true)
+            val landed = googleImage(response.request.url.toString())     // short share links end up on an image result
+            if (landed != null && landed.second != null && landed.second != address) return lookAt(response.request.url.toString(), client)
             val type = body.contentType()
             val main = type?.type?.lowercase()
             if (main == "image" || main == "video" || main == "audio") {
@@ -106,5 +116,21 @@ fun lookAt(address: String, client: OkHttpClient = OkHttpClient()): Page {
         Page("", emptyList(), problem = true)
     } catch (e: IllegalArgumentException) {
         Page("", emptyList(), problem = true)
+    }
+}
+
+/**
+ * A Google Images result link carries the picture (imgurl) and the page it was found on (imgrefurl); the result page
+ * itself only shows thumbnails. Also unwraps google.com/url?q=... redirects. Null for any other address.
+ */
+fun googleImage(address: String): Pair<String?, String?>? {
+    val url = address.toHttpUrlOrNull() ?: return null
+    val host = url.host.removePrefix("www.")
+    if (!(host == "google.com" || host.startsWith("google.") || host.contains(".google."))) return null
+    fun web(name: String) = url.queryParameter(name)?.takeIf { it.toHttpUrlOrNull() != null }
+    return when (url.encodedPath) {
+        "/imgres" -> (web("imgurl") to web("imgrefurl")).takeIf { it.first != null || it.second != null }
+        "/url" -> (web("q") ?: web("url"))?.let { null to it }
+        else -> null
     }
 }

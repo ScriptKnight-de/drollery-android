@@ -42,6 +42,45 @@ class DrolleryTest {
         other.shutdown()
     }
 
+    @Test fun `several items are changed in one call, and a delete can be undone`() {
+        answer("""{"done":2,"gone":1,"undo":null}""")
+        val r = api.bulk(listOf(1, 2, 3), "tag_add", tags = listOf("cats"))
+        assertEquals(Bulk(2, 1, null), r)
+        val sent = server.takeRequest()
+        assertEquals("/api/v1/items/bulk", sent.path)
+        val body = JSONObject(sent.body.readUtf8())
+        assertEquals(setOf("ids", "action", "tags"), body.keySet())
+        answer("""{"done":1,"gone":0,"undo":"tok123"}""")
+        assertEquals("tok123", api.bulk(listOf(1), "delete").undo)
+        server.takeRequest()
+        answer("""{"restored":1}""")
+        assertEquals(1, api.undo("tok123"))
+        assertEquals("/api/v1/undo/tok123", server.takeRequest().path)
+    }
+
+    @Test fun `people, tasks and the online search`() {
+        answer("""{"id":7,"name":"Ada"}""", 201)
+        assertEquals(Person(7, "Ada"), api.createPerson(" Ada "))
+        assertEquals("Ada", JSONObject(server.takeRequest().body.readUtf8()).getString("name"))
+        answer("""{"queued":["describe"],"busy":false}""", 202)
+        assertEquals(listOf("describe"), api.process(5, "describe"))
+        server.takeRequest()
+        answer("""{"kind":"album","candidates":[{"ref":"abc","title":"Toots","by":"Band","year":"1999","note":"deluxe"}]}""")
+        assertEquals(Candidate("abc", "Toots", "Band", "1999", "deluxe"), api.candidates(5).single())
+        server.takeRequest()
+        answer("""{"changed":["details"]}""")
+        assertEquals(listOf("details"), api.takeOver(5, "abc", listOf("details")))
+    }
+
+    @Test fun `an old server is told apart from other errors, and a single item lists its people`() {
+        answer("""{"detail":"Method Not Allowed"}""", 405)
+        val e = assertFailsWith<DrolleryException> { api.bulk(listOf(1), "delete") }
+        assertEquals(405, e.status)
+        assert("newer" in e.message!!)
+        answer("""{"id":5,"kind":"image","title":"x","people":[{"id":3,"name":"Ada"}],"updated_at":1.0}""")
+        assertEquals(listOf(Person(3, "Ada")), api.item(5).people)
+    }
+
     @Test fun `a link is sent with only what was filled in`() {
         answer("""{"job_id":9}""", 202)
         assertEquals(9, api.addLink("https://example.org/v", Details(tags = listOf("cats"))))

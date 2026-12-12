@@ -54,6 +54,7 @@ import de.scriptknight.drollery.ui.DetailScreen
 import de.scriptknight.drollery.ui.DrolleryTheme
 import de.scriptknight.drollery.ui.LibraryModel
 import de.scriptknight.drollery.ui.LibraryScreen
+import de.scriptknight.drollery.ui.PeopleScreen
 import de.scriptknight.drollery.ui.SettingsScreen
 import de.scriptknight.drollery.ui.SetupScreen
 import java.io.File
@@ -68,6 +69,7 @@ class MainActivity : ComponentActivity() {
 private const val LIBRARY = 0
 private const val SETTINGS = -1
 private const val BOARDS = -2
+private const val PEOPLE = -3
 
 @Composable
 private fun Root() {
@@ -102,10 +104,11 @@ private fun Root() {
         LIBRARY -> LibraryScreen(
             library, api::absolute, { context.explain(it) },
             onOpen = { screen = it.id }, onAdd = { adding = true }, onSettings = { screen = SETTINGS },
-            onBoards = { board = 0; screen = BOARDS }, grid = grid,
+            onBoards = { board = 0; screen = BOARDS }, onPeople = { screen = PEOPLE }, grid = grid,
         )
         BOARDS -> if (board == 0) BoardsScreen(api, onBack = { screen = LIBRARY }, onOpen = { board = it })
         else BoardScreen(api, board, onBack = { board = 0 })
+        PEOPLE -> PeopleScreen(api, onBack = { screen = LIBRARY })
         SETTINGS -> SettingsScreen(
             onBack = { screen = LIBRARY },
             onConnected = { screen = LIBRARY },

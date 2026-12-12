@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import android.content.Intent
+import android.widget.Toast
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -60,7 +61,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class Ask { NONE, LINK, EDIT, DELETE, BOARD }
+private enum class Ask { NONE, LINK, EDIT, DELETE, BOARD, PEOPLE, LOOKUP }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -153,12 +154,27 @@ fun DetailScreen(id: Int, api: Drollery, onBack: () -> Unit, onChanged: () -> Un
                 SecondaryButton(onClick = { ask = Ask.DELETE }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
             }
 
-            if (it.tags.isNotEmpty() || it.aiTags.isNotEmpty()) {
-                Panel {
-                    if (it.tags.isNotEmpty()) Tags(stringResource(R.string.your_tags), it.tags, mine = true)
-                    if (it.aiTags.isNotEmpty()) Tags(stringResource(R.string.ai_tags), it.aiTags, mine = false)
+            Panel {
+                // tap a tag of yours to take it off; tap one of the AI's to keep it as your own
+                Tags(stringResource(R.string.your_tags), it.tags, mine = true) { tag -> work(" ", { api.update(it.id, tags = it.tags - tag) }) { updated -> item = updated; onChanged() } }
+                if (it.aiTags.isNotEmpty()) Tags(stringResource(R.string.ai_tags), it.aiTags.filter { t -> t !in it.tags }, mine = false) { tag ->
+                    work(" ", { api.update(it.id, tags = (it.tags + tag).distinct()) }) { updated -> item = updated; onChanged() }
                 }
+                var adding by remember(it.id) { mutableStateOf(false) }
+                if (adding) {
+                    var more by remember { mutableStateOf(listOf<String>()) }
+                    TagField(more, { more = it }, api)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PrimaryButton(enabled = more.isNotEmpty(), onClick = { adding = false; work(" ", { api.update(it.id, tags = (it.tags + more).distinct()) }) { updated -> item = updated; onChanged() } }) { Text(stringResource(R.string.save)) }
+                        SecondaryButton(onClick = { adding = false }) { Text(stringResource(R.string.cancel)) }
+                    }
+                } else SecondaryButton(onClick = { adding = true }) { Text(stringResource(R.string.add_tag)) }
             }
+            Panel(heading = stringResource(R.string.people)) {
+                if (it.people.isNotEmpty()) Text(it.people.joinToString(", ") { p -> p.name })
+                SecondaryButton(onClick = { ask = Ask.PEOPLE }) { Text(stringResource(R.string.edit_people)) }
+            }
+            TaskButtons(api, it, onMessage = { m -> Toast.makeText(context, m, Toast.LENGTH_LONG).show() }, onFailure = { e -> error = context.explain(e) }, onLookup = { ask = Ask.LOOKUP })
             Facts(it)
             if (it.transcript.isNotBlank()) Transcript(it.transcript)
         }
@@ -168,6 +184,22 @@ fun DetailScreen(id: Int, api: Drollery, onBack: () -> Unit, onChanged: () -> Un
     when (ask) {
         Ask.NONE -> {}
         Ask.BOARD -> AddToBoard(api, current) { ask = Ask.NONE }
+        Ask.LOOKUP -> LookupDialog(api, current, onClose = { changed ->
+            ask = Ask.NONE
+            if (changed) work(" ", { api.item(current.id) }) { item = it; onChanged(); Toast.makeText(context, R.string.details_taken, Toast.LENGTH_SHORT).show() }
+        }, explain = { context.explain(it) })
+        Ask.PEOPLE -> {
+            var chosen by remember { mutableStateOf(current.people.map { p -> p.id }) }
+            AlertDialog(
+                onDismissRequest = { ask = Ask.NONE },
+                title = { Text(stringResource(R.string.edit_people)) },
+                text = { Column(Modifier.verticalScroll(rememberScrollState())) { PeopleChooser(api, chosen, current.people, { chosen = it }, { context.explain(it) }) } },
+                confirmButton = {
+                    TextButton(onClick = { ask = Ask.NONE; work(" ", { api.update(current.id, people = chosen) }) { item = it; onChanged() } }) { Text(stringResource(R.string.save)) }
+                },
+                dismissButton = { TextButton(onClick = { ask = Ask.NONE }) { Text(stringResource(R.string.cancel)) } },
+            )
+        }
         Ask.LINK -> AlertDialog(
             onDismissRequest = { ask = Ask.NONE },
             title = { Text(stringResource(R.string.link_for)) },
@@ -188,7 +220,7 @@ fun DetailScreen(id: Int, api: Drollery, onBack: () -> Unit, onChanged: () -> Un
         Ask.EDIT -> {
             var title by remember { mutableStateOf(current.title) }
             var description by remember { mutableStateOf(current.description) }
-            var tags by remember { mutableStateOf(current.tags.joinToString(" ")) }
+            var tags by remember { mutableStateOf(current.tags) }
             AlertDialog(
                 onDismissRequest = { ask = Ask.NONE },
                 title = { Text(stringResource(R.string.edit)) },
@@ -196,13 +228,13 @@ fun DetailScreen(id: Int, api: Drollery, onBack: () -> Unit, onChanged: () -> Un
                     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(title, { title = it }, label = { Text(stringResource(R.string.title)) })
                         OutlinedTextField(description, { description = it }, label = { Text(stringResource(R.string.description)) })
-                        OutlinedTextField(tags, { tags = it }, label = { Text(stringResource(R.string.tags)) })
+                        TagField(tags, { tags = it }, api)
                     }
                 },
                 confirmButton = {
                     TextButton(onClick = {
                         ask = Ask.NONE
-                        work(" ", { api.update(current.id, title = title.trim(), description = description.trim(), tags = parseTags(tags)) }) { item = it; onChanged() }
+                        work(" ", { api.update(current.id, title = title.trim(), description = description.trim(), tags = tags) }) { item = it; onChanged() }
                     }) { Text(stringResource(R.string.save)) }
                 },
                 dismissButton = { TextButton(onClick = { ask = Ask.NONE }) { Text(stringResource(R.string.cancel)) } },
@@ -224,14 +256,14 @@ fun DetailScreen(id: Int, api: Drollery, onBack: () -> Unit, onChanged: () -> Un
 /** Tags as separate labels. Your own are filled with the highlight colour, the AI's only outlined. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Tags(heading: String, tags: List<String>, mine: Boolean) {
+private fun Tags(heading: String, tags: List<String>, mine: Boolean, onTap: (String) -> Unit) {
     val palette = LocalPalette.current
     Text(heading, style = MaterialTheme.typography.titleMedium)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (tag in tags) {
             Text(
                 "#$tag",
-                Modifier.clip(stickerShape())
+                Modifier.clip(stickerShape()).clickable { onTap(tag) }
                     .background(if (mine) palette.accent else Color.Transparent)
                     .border(1.5.dp, if (mine) palette.ink else MaterialTheme.colorScheme.outline, stickerShape())
                     .padding(horizontal = 12.dp, vertical = 6.dp),

@@ -149,6 +149,50 @@ class Drollery(val base: String, private val key: String, client: OkHttpClient =
         }
     }
 
+    /**
+     * One action for many items: tag_add, tag_remove, person_add, person_remove, ai or delete. [step] is "transcribe" or
+     * "describe" for ai. A delete can be taken back with [undo] for a minute.
+     */
+    fun bulk(ids: List<Int>, action: String, tags: List<String> = emptyList(), people: List<Int> = emptyList(), step: String = ""): Bulk {
+        val body = JSONObject().put("ids", JSONArray(ids)).put("action", action)
+        if (tags.isNotEmpty()) body.put("tags", JSONArray(tags))
+        if (people.isNotEmpty()) body.put("people", JSONArray(people))
+        if (step.isNotEmpty()) body.put("step", step)
+        return parsed(newer(request("/api/v1/items/bulk").post(body.json()).build())) {
+            JSONObject(it).let { o -> Bulk(o.getInt("done"), o.getInt("gone"), if (o.isNull("undo")) null else o.optString("undo")) }
+        }
+    }
+
+    fun undo(token: String): Int = parsed(newer(request("/api/v1/undo/$token").post("{}".toRequestBody("application/json".toMediaType())).build())) {
+        JSONObject(it).getInt("restored")
+    }
+
+    fun createPerson(name: String, firstName: String = "", surname: String = ""): Person {
+        val body = JSONObject().put("name", name.trim()).put("first_name", firstName.trim()).put("surname", surname.trim())
+        return parsed(newer(request("/api/v1/people").post(body.json()).build())) { JSONObject(it).let { p -> Person(p.getInt("id"), p.getString("name")) } }
+    }
+
+    /** Start an AI step by hand ("transcribe", "describe"). Returns what was queued: empty when no model is set up for it. */
+    fun process(id: Int, step: String): List<String> =
+        parsed(newer(request("/api/v1/items/$id/process").post(JSONObject().put("step", step).json()).build())) { JSONObject(it).getJSONArray("queued").strings() }
+
+    /** Online matches for an album or movie; [q] empty searches for its own title. */
+    fun candidates(id: Int, q: String = ""): List<Candidate> {
+        val url = "$base/api/v1/items/$id/lookup".toHttpUrl().newBuilder().addQueryParameter("q", q).build()
+        return parsed(newer(Request.Builder().url(url).build())) { text ->
+            val list = JSONObject(text).getJSONArray("candidates")
+            (0 until list.length()).map {
+                list.getJSONObject(it).let { c -> Candidate(c.getString("ref"), c.optString("title"), c.optString("by"), c.optString("year"), c.optString("note")) }
+            }
+        }
+    }
+
+    /** Take over what [take] names (title, details, cover, artist, tracks, plot, poster) from a match. Returns what changed. */
+    fun takeOver(id: Int, ref: String, take: List<String>): List<String> =
+        parsed(newer(request("/api/v1/items/$id/lookup").post(JSONObject().put("ref", ref).put("take", JSONArray(take)).json()).build())) {
+            JSONObject(it).getJSONArray("changed").strings()
+        }
+
     /** A public link to one item; [seconds] null means it works until it is revoked. */
     fun share(id: Int, seconds: Int?): String {
         val body = JSONObject().put("expires_in", seconds ?: JSONObject.NULL)
@@ -171,6 +215,13 @@ class Drollery(val base: String, private val key: String, client: OkHttpClient =
         read(text)
     } catch (e: org.json.JSONException) {
         throw DrolleryException(-1, "this does not look like a Drollery server", e)
+    }
+
+    /** A call that older servers do not have answers 405 (its path exists for other methods): say what is missing. */
+    private fun newer(request: Request): String = try {
+        call(request)
+    } catch (e: DrolleryException) {
+        if (e.status == 405) throw DrolleryException(405, "This needs a newer Drollery server (0.29 or later)", e) else throw e
     }
 
     private fun call(request: Request): String = execute(request) { it.body?.string().orEmpty() }

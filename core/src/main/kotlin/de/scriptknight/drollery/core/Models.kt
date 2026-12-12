@@ -23,6 +23,8 @@ data class Item(
     val url: String?,
     val thumbUrl: String?,
     val cardUrl: String?,
+    /** The people on it. Only a single item's answer lists them; in the library lists this is empty. */
+    val people: List<Person> = emptyList(),
 ) {
     val isPicture get() = kind == "image" || kind == "gif"
     val isPlayable get() = kind == "video" || kind == "movie" || kind == "audio"
@@ -41,6 +43,12 @@ data class BoardSounds(val id: Int, val name: String, val sounds: List<Item>)
 
 data class Me(val username: String, val version: String)
 data class Person(val id: Int, val name: String)
+
+/** What a bulk action did: items changed, ids that were not there, and the token that takes a delete back. */
+data class Bulk(val done: Int, val gone: Int, val undo: String?)
+
+/** One online match for an album or movie: [ref] is what to send back to take it over. */
+data class Candidate(val ref: String, val title: String, val by: String, val year: String, val note: String)
 data class Uploaded(val id: Int, val created: Boolean)
 
 /** What someone typed to go with a clip. */
@@ -103,4 +111,5 @@ internal fun item(o: JSONObject) = Item(
     url = versioned(o.textOrNull("url"), o),
     thumbUrl = versioned(o.textOrNull("thumb_url"), o),
     cardUrl = versioned(o.textOrNull("card_url"), o),
+    people = o.optJSONArray("people")?.let { list -> (0 until list.length()).map { Person(list.getJSONObject(it).getInt("id"), list.getJSONObject(it).optString("name")) } }.orEmpty(),
 )

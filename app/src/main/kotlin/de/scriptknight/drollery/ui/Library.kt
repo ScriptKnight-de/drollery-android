@@ -1,6 +1,19 @@
 package de.scriptknight.drollery.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshContainer
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -90,6 +103,14 @@ class LibraryModel : ViewModel() {
     private var job: Job? = null
     var api: Drollery? = null
 
+    /** The cards picked for one action on all of them (a long press starts it). */
+    var selected by mutableStateOf(setOf<Int>())
+        private set
+
+    fun toggle(id: Int) { selected = if (id in selected) selected - id else selected + id }
+    fun selectAll() { selected = items.map { it.id }.toSet() }
+    fun clearSelection() { selected = emptySet() }
+
     fun search(text: String) {
         query = text
         reload(delayMillis = 300)               // not a request for every letter
@@ -112,7 +133,7 @@ class LibraryModel : ViewModel() {
 
     fun forget() {
         job?.cancel()
-        items = emptyList(); query = ""; kind = ""; error = null; api = null
+        items = emptyList(); query = ""; kind = ""; error = null; api = null; selected = emptySet()
     }
 
     private suspend fun load(offset: Int) {
@@ -146,7 +167,7 @@ fun kindName(kind: String): Int = when (kind) {
     else -> R.string.kind_movie
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryScreen(
     model: LibraryModel,
@@ -156,6 +177,7 @@ fun LibraryScreen(
     onAdd: () -> Unit,
     onSettings: () -> Unit,
     onBoards: () -> Unit,
+    onPeople: () -> Unit = {},
     grid: LazyGridState = rememberLazyGridState(),
 ) {
     val palette = LocalPalette.current
@@ -163,13 +185,34 @@ fun LibraryScreen(
     val player = rememberRemote()                       // sounds play right from their cards
     val now = watch(player)
     val progress = rememberProgress(player)
+    val selecting = model.selected.isNotEmpty()
+    val pull = rememberPullToRefreshState()
+    var menu by remember { mutableStateOf(false) }
+    BackHandler(enabled = selecting) { model.clearSelection() }
+    if (pull.isRefreshing) LaunchedEffect(Unit) {            // pulled down at the top: load it all again
+        model.reload()
+        delay(300)
+        while (model.loading) delay(100)
+        pull.endRefresh()
+    }
     Box(Modifier.fillMaxSize().wall()) {
         Column(Modifier.fillMaxSize()) {
-            Header("Drollery") {
-                IconButton(onClick = onBoards) { Icon(painterResource(R.drawable.ic_boards), stringResource(R.string.soundboards)) }
+            if (selecting) Header(
+                stringResource(R.string.selected_count, model.selected.size),
+                navigation = { IconButton(onClick = { model.clearSelection() }) { Icon(Icons.Filled.Close, stringResource(R.string.leave_selection)) } },
+            ) { TextButton(onClick = { model.selectAll() }) { Text(stringResource(R.string.select_all)) } }
+            else Header("Drollery") {
+                Box {
+                    IconButton(onClick = { menu = true }) { Icon(painterResource(R.drawable.ic_boards), stringResource(R.string.more)) }
+                    DropdownMenu(menu, { menu = false }) {
+                        DropdownMenuItem({ Text(stringResource(R.string.soundboards)) }, onClick = { menu = false; onBoards() })
+                        DropdownMenuItem({ Text(stringResource(R.string.people)) }, onClick = { menu = false; onPeople() })
+                    }
+                }
                 IconButton(onClick = { model.reload() }) { Icon(Icons.Filled.Refresh, stringResource(R.string.refresh)) }
                 IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, stringResource(R.string.settings)) }
             }
+            Box(Modifier.fillMaxSize().nestedScroll(pull.nestedScrollConnection)) {
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(cards.width.dp), state = grid, modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
@@ -219,12 +262,17 @@ fun LibraryScreen(
                         item, index, absolute,
                         playing = sound != null && now.current == sound && now.playing,
                         loaded = sound != null && now.current == sound, progress = progress,
-                        onPlay = sound?.let { url -> { player?.playOrPause(url, item.title, (item.cardUrl ?: item.thumbUrl)?.let(absolute)); Unit } },
-                    ) { onOpen(item) }
+                        onPlay = if (selecting) null else sound?.let { url -> { player?.playOrPause(url, item.title, (item.cardUrl ?: item.thumbUrl)?.let(absolute)); Unit } },
+                        selecting = selecting, selected = item.id in model.selected,
+                        onLongClick = { model.toggle(item.id) },
+                    ) { if (selecting) model.toggle(item.id) else onOpen(item) }
                 }
             }
+            PullToRefreshContainer(pull, Modifier.align(Alignment.TopCenter))
+            }
         }
-        FloatingActionButton(
+        if (selecting) SelectionBar(model, explain, Modifier.align(Alignment.BottomCenter))
+        else FloatingActionButton(
             onClick = onAdd, containerColor = palette.accent, contentColor = palette.onAccent,
             modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
         ) { Icon(Icons.Filled.Add, stringResource(R.string.add)) }
@@ -235,13 +283,17 @@ private const val MOVING_GIF_BYTES = 15L * 1024 * 1024
 
 /** One card: the picture, what kind of thing it is, and its whole title. */
 @Composable
-private fun Tile(item: Item, index: Int, absolute: (String) -> String, playing: Boolean, loaded: Boolean, progress: Float, onPlay: (() -> Unit)?, onClick: () -> Unit) {
+@OptIn(ExperimentalFoundationApi::class)
+private fun Tile(
+    item: Item, index: Int, absolute: (String) -> String, playing: Boolean, loaded: Boolean, progress: Float, onPlay: (() -> Unit)?,
+    selecting: Boolean, selected: Boolean, onLongClick: () -> Unit, onClick: () -> Unit,
+) {
     val palette = LocalPalette.current
     val playful = palette.style == Style.PLAYFUL
     // taped to the wall a little crooked, each its own way
     val tilt = if (playful) listOf(-1.4f, 1.1f, -0.5f, 1.6f, -1f)[index % 5] else 0f
     Box(Modifier.rotate(tilt)) {
-        Column(Modifier.padding(top = if (playful) 6.dp else 0.dp).fillMaxWidth().sticker().clickable(onClick = onClick)) {
+        Column(Modifier.padding(top = if (playful) 6.dp else 0.dp).fillMaxWidth().sticker().combinedClickable(onLongClick = onLongClick, onClick = onClick)) {
             val picture = item.cardUrl ?: item.thumbUrl
             // a sound sits on a wash of its own colour; with a picture of its own the button is a small one over it
             val backdrop = if (onPlay != null) soundTint(item.id, MaterialTheme.colorScheme.surfaceVariant) else MaterialTheme.colorScheme.surfaceVariant
@@ -273,5 +325,10 @@ private fun Tile(item: Item, index: Int, absolute: (String) -> String, playing: 
             }
         }
         if (playful) Tape(item.id, Modifier.align(Alignment.TopCenter).width(48.dp).rotate(-5f))
+        if (selecting) Box(
+            Modifier.align(Alignment.TopEnd).padding(8.dp).size(28.dp).clip(CircleShape)
+                .background(if (selected) palette.accent else Color(0x99000000)).semantics { contentDescription = if (selected) "selected" else "not selected" },
+            contentAlignment = Alignment.Center,
+        ) { if (selected) Icon(Icons.Filled.Check, null, Modifier.size(18.dp), tint = palette.onAccent) }
     }
 }

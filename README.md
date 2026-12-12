@@ -34,6 +34,13 @@ headphones. Videos pause when you leave.
 Press the pencil to add sounds, drag them into order, rename or delete a board; or add a sound from its own page. Boards
 are shared with the web app. This needs Drollery 0.28 or newer on the server.
 
+**Several at once.** Press and hold a card to start picking; tap more cards, then tag them, add or remove people, start the
+AI steps or delete them (a delete can be undone for a minute). **Tags** are typed as labels with suggestions from your
+library, and a tag on an item's page is removed by a tap. **People** are in the menu next to the refresh button, next to
+the soundboards, and can be created there or while choosing. **Tasks** on an item's page start tagging, transcribing or the
+online search for album and movie details. Pull the library down at the top to refresh it. All of this needs Drollery 0.29
+or newer on the server.
+
 **Clip from inside the app.** The **+** button: paste from the clipboard, choose files, take a photo, or type a link.
 
 **Make it yours.** Under *Settings*: light, dark or like the phone; the three styles of the web app (Playful, Plain,

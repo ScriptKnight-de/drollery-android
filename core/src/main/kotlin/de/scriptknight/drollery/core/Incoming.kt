@@ -25,7 +25,7 @@ fun readShared(text: String?, subject: String? = null): Incoming {
     val url = found.singleOrNull()?.takeIf { it.toHttpUrlOrNull() != null }
     if (url != null && around.length <= 200) {
         val title = subject?.trim().orEmpty().ifEmpty { around }.trimEnd(':', '-', ' ').take(120)
-        return Incoming.Link(youtubeVideo(url) ?: url, title)
+        return Incoming.Link(youtubeVideo(url) ?: socialPost(url) ?: url, title)
     }
     return Incoming.Text(body.take(5000))
 }
@@ -44,6 +44,29 @@ fun youtubeVideo(address: String): String? {
     }
     return id?.takeIf { Regex("[\\w-]{11}").matches(it) }?.let { "https://www.youtube.com/watch?v=$it" }
 }
+
+/**
+ * A post on a site whose page does not show its video to a phone (the page is built by scripts, so only a preview picture is
+ * in it): the address of the post, without tracking, or null for anything else. Drollery's server downloads these itself.
+ */
+fun socialPost(address: String): String? {
+    val url = address.toHttpUrlOrNull() ?: return null
+    val host = url.host.removePrefix("www.").removePrefix("mobile.").removePrefix("m.")
+    val path = url.pathSegments.filter { it.isNotEmpty() }
+    return when {
+        (host == "x.com" || host == "twitter.com") && "status" in path && path.size >= 3 ->
+            "https://$host/" + path.take(path.indexOf("status") + 2).joinToString("/")          // no ?s=20&t=... and no /photo/1
+        host == "fxtwitter.com" || host == "vxtwitter.com" -> null
+        host == "tiktok.com" || host.endsWith(".tiktok.com") || host == "vm.tiktok.com" -> url.newBuilder().query(null).fragment(null).build().toString()
+        host == "instagram.com" && path.firstOrNull() in listOf("p", "reel", "reels", "tv") -> url.newBuilder().query(null).fragment(null).build().toString()
+        host == "vimeo.com" && path.firstOrNull()?.all { it.isDigit() } == true -> url.newBuilder().query(null).fragment(null).build().toString()
+        host == "reddit.com" && "comments" in path -> url.newBuilder().query(null).fragment(null).build().toString()
+        else -> null
+    }
+}
+
+/** Whether Drollery's server is the one that finds the video behind this address, so the phone need not look into the page. */
+fun serverFindsMedia(address: String): Boolean = youtubeVideo(address) != null || socialPost(address) != null
 
 /** Tags the way Drollery writes them: no #, lower case, no repeats. Spaces, commas and line breaks separate them. */
 fun parseTags(text: String): List<String> =

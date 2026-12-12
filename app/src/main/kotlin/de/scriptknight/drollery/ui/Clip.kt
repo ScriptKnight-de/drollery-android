@@ -73,6 +73,7 @@ import de.scriptknight.drollery.core.Unfit
 import de.scriptknight.drollery.core.lookAt
 import de.scriptknight.drollery.core.parseTags
 import de.scriptknight.drollery.core.unfit
+import de.scriptknight.drollery.core.serverFindsMedia
 import de.scriptknight.drollery.core.youtubeVideo
 import de.scriptknight.drollery.drollery
 import de.scriptknight.drollery.explain
@@ -144,7 +145,7 @@ class ClipModel : ViewModel() {
 
     /** Like the browser extension: see what is on the page. A YouTube video is only itself, so there is nothing to pick. */
     fun lookInto(draft: Draft) {
-        if (draft !is Draft.Link || looking || page != null || youtubeVideo(draft.url) != null) return
+        if (draft !is Draft.Link || looking || page != null || serverFindsMedia(draft.url)) return
         looking = true
         viewModelScope.launch {
             page = withContext(Dispatchers.IO) { lookAt(draft.url) }
@@ -326,6 +327,7 @@ private fun Preview(draft: Draft) {
             Text(stringResource(R.string.kind_link), style = MaterialTheme.typography.labelLarge)
             if (draft.title.isNotEmpty()) Text(draft.title, style = MaterialTheme.typography.titleMedium)
             Text(draft.url, maxLines = 3, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (serverFindsMedia(draft.url)) Text(stringResource(R.string.server_downloads), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         is Draft.Text -> Panel {
             Text(stringResource(R.string.kind_text), style = MaterialTheme.typography.labelLarge)

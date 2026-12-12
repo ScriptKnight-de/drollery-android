@@ -24,6 +24,20 @@ class IncomingTest {
         assertEquals(null, youtubeVideo("https://notyoutube.com/watch?v=dQw4w9WgXcQ"))
     }
 
+    @Test fun `posts on sites that hide their video from a phone are made plain and left to the server`() {
+        val post = "https://x.com/someone/status/1234567890123456789"
+        for (shared in listOf(post, "$post?s=20&t=abc", "https://twitter.com/someone/status/1234567890123456789/photo/1", "https://mobile.twitter.com/someone/status/1234567890123456789?s=09")) {
+            val link = assertIs<Incoming.Link>(readShared("Look at this $shared"))
+            assertEquals(shared.substringBefore("?").substringBefore("/photo").replace("mobile.", ""), link.url)
+            assertEquals(true, serverFindsMedia(link.url))
+        }
+        assertEquals("https://www.tiktok.com/@a/video/123", socialPost("https://www.tiktok.com/@a/video/123?lang=en"))
+        assertEquals(null, socialPost("https://x.com/someone"))                  // a profile is not a post
+        assertEquals(null, socialPost("https://example.org/status/1/2"))
+        assertEquals(true, serverFindsMedia(watch))
+        assertEquals(false, serverFindsMedia("https://example.org/page"))
+    }
+
     @Test fun `a long passage or two addresses is text`() {
         assertIs<Incoming.Text>(readShared("word ".repeat(60) + "https://example.org"))
         assertIs<Incoming.Text>(readShared("https://a.example and https://b.example"))

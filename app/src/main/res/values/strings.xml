@@ -273,4 +273,5 @@
     <string name="support">Support</string>
     <string name="support_text">Drollery is free and open source. If it saves you time, you can say thanks on Ko-fi.</string>
     <string name="support_kofi">Support on Ko-fi</string>
+    <string name="server_downloads">Your server downloads the video or pictures of this post itself, so there is nothing to pick here.</string>
 </resources>

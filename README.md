@@ -18,6 +18,8 @@ Choose *Clip to Drollery* in the share sheet of any app:
   your server downloads what is behind it (best for YouTube and other video sites);
 - pictures, videos and sounds, one or many. Files Drollery cannot take (documents, SVG) are pointed out before anything
   is sent;
+- a post on X or Twitter, TikTok, Instagram, Vimeo or Reddit: your server downloads the video or pictures of the post itself (the page
+  does not show them to a phone), so there is nothing to pick;
 - text: saved as a card picture. In many apps you can also select text and pick *Clip to Drollery* from its menu.
 
 Add a title, description, tags and people before saving. The **+** button in the app clips from inside it: paste from the

@@ -272,4 +272,5 @@
     <string name="support">Unterstützen</string>
     <string name="support_text">Drollery ist frei und quelloffen. Wenn es dir Zeit spart, kannst du dich auf Ko-fi bedanken.</string>
     <string name="support_kofi">Auf Ko-fi unterstützen</string>
+    <string name="server_downloads">Dein Server lädt das Video oder die Bilder dieses Beitrags selbst herunter, hier gibt es deshalb nichts auszuwählen.</string>
 </resources>

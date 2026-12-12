@@ -1,7 +1,7 @@
 # Drollery for Android
 
 The Android app for [Drollery](https://github.com/ScriptKnight-de/Drollery), your self-hosted library for everything funny.
-**Share** things into it from any app, **browse** your library, and **clip** what you find.
+**Share** things into it from any app, **browse** and **play** your library, **organise** it, and **clip** what you find.
 
 | Library | An item | Dark |
 |---|---|---|
@@ -9,62 +9,84 @@ The Android app for [Drollery](https://github.com/ScriptKnight-de/Drollery), you
 
 ## What it does
 
-**Share into Drollery.** Choose *Clip to Drollery* in the share sheet of any app:
+### Share and clip
 
-- a web page: like the browser extension, the app shows the pictures, videos and sounds on it, and you pick one or
-  several. Or pick nothing and save the link, and your server downloads what is behind it (best for YouTube and other
-  video sites);
+Choose *Clip to Drollery* in the share sheet of any app:
+
+- a web page: like the browser extension, the app shows the pictures, videos and sounds on it (a Google Images link shows the
+  full picture and what is on the page it came from), and you pick one or several. Or pick nothing and save the link, and
+  your server downloads what is behind it (best for YouTube and other video sites);
 - pictures, videos and sounds, one or many. Files Drollery cannot take (documents, SVG) are pointed out before anything
   is sent;
 - text: saved as a card picture. In many apps you can also select text and pick *Clip to Drollery* from its menu.
 
-Add a title, description, tags and people before saving.
+Add a title, description, tags and people before saving. The **+** button in the app clips from inside it: paste from the
+clipboard, choose files, take a photo, or type a link.
 
-**Browse.** Search and filter by type. GIFs move in the library, and sounds play with one tap on their card. Pictures,
-GIFs and videos go **fullscreen** (pinch to zoom a picture; a wide video turns the screen). A video's controls sit under
-the picture and never cover it. For each item: send the **file**
-to a messenger, create a **share link**, edit, delete, or open it in the browser.
+Several audio files can be saved as one **album or audiobook** (artist and cover included), one video as a **movie, parody
+or synchro** (with its original title). Afterwards the app offers the online search of the details (MusicBrainz for albums,
+TMDB or IMDb for movies).
 
-**Albums and audiobooks** play track after track; tap one to jump to it. This needs Drollery 0.26 or newer on the server.
-**Sound plays in the background:** albums, audiobooks and sounds go on when you leave the app or lock the phone, with
-controls and cover on the lock screen, in the notification and on your headset. It pauses for calls and when you unplug
-headphones. Videos pause when you leave.
+### Browse and play
 
-**Soundboards.** The button at the top of the library opens your boards. Tap a pad to play its sound, tap again to stop.
-Press the pencil to add sounds, drag them into order, rename or delete a board; or add a sound from its own page. Boards
-are shared with the web app. This needs Drollery 0.28 or newer on the server.
+Search and filter by type. GIFs move in the library, and sounds play with one tap on their card. Pictures, GIFs and videos
+go **fullscreen** (pinch to zoom a picture; a wide video turns the screen). A video's controls sit under the picture and
+never cover it. Pull the library down at the top to refresh it.
 
-**Cutting.** A clip or sound has a Cut button: play it, take "start here" and "end here" or drag the two ends, play the cut, and
-make it a new item with the same title, tags and people (or let it replace the original). **Card image:** choose the picture an
-item shows in the library: a video frame, a square cut from it, or your own picture. **Albums and movies:** several audio files
-can be saved as one album or audiobook, a single video as a movie, parody or synchro, each with an online search of its details
-afterwards. All of this needs Drollery 0.30 or newer on the server.
+Albums and audiobooks play track after track, with previous and next. Sound plays in the background: albums, audiobooks and
+sounds go on when you leave the app or lock the phone, with controls and cover on the lock screen, in the notification and
+on your headset. It pauses for calls and when you unplug headphones. Videos pause when you leave.
 
-**Language.** Settings has a language choice: as the phone, English or Deutsch. The app changes at once. On Android 13 or newer
-the phone's own per-app language setting works too.
+**Soundboards** are in the menu at the top of the library. Tap a pad to play its sound, tap again to stop. Press the pencil
+to add sounds, drag them into order, rename or delete a board; or add a sound from its own page. Boards are shared with the
+web app.
 
-**Sharing.** Every song of an album has its own share button: send the file itself, or make a link to just that song. The
-"Open links" panel on an item's page lists the links that still work, with how often they were opened, and revokes any of
-them (this needs Drollery 0.29.3 on the server).
+### Organise
 
-**Several at once.** Press and hold a card to start picking; tap more cards, then tag them, add or remove people, start the
-AI steps or delete them (a delete can be undone for a minute). **Tags** are typed as labels with suggestions from your
-library, and a tag on an item's page is removed by a tap. **People** are in the menu next to the refresh button, next to
-the soundboards, and can be created there or while choosing. **Tasks** on an item's page start tagging, transcribing or the
-online search for album and movie details. Pull the library down at the top to refresh it. All of this needs Drollery 0.29
-or newer on the server (0.29.2 for the pictures of people, the full person form and editing people).
+- **Tags** are typed as labels, with suggestions from your library. On an item's page, tap one of yours to take it off, or
+  one of the AI's to keep it.
+- **People** are in the same menu as the soundboards. Create them with every field the web form has (alias, name, birthday,
+  gender, link, picture), edit them later, and add them to items. People show with a small portrait wherever they appear.
+- **Several at once:** press and hold a card to start picking, tap more cards, then tag them, add or remove people, start
+  the AI steps or delete them. A delete can be undone for a minute.
+- **Tasks** on an item's page start tagging and describing, transcribing, or the online search of an album's or movie's
+  details.
 
-**Clip from inside the app.** The **+** button: paste from the clipboard, choose files, take a photo, or type a link.
+### Cut, card image, share
 
-**Make it yours.** Under *Settings*: light, dark or like the phone; the three styles of the web app (Playful, Plain,
-Pixel); ten highlight colors; and small, medium or large cards. The app icon follows the phone's light or dark theme and
-Android's themed icons.
+- **Cut** a clip or sound down to the part that matters: play it, take "start here" and "end here" or drag the two ends,
+  play the cut, and make it a new item with the same title, tags and people. Or let it replace the original.
+- **Card image:** choose the picture an item shows in the library: a video frame (a slider picks the moment), a square cut
+  from it, or your own picture. A picture that is not good enough is reset to automatic with one tap.
+- **Share** the file itself to a messenger, or make a share link for a time you choose. Every song of an album has its own
+  share button. The "Open links" panel on an item's page lists the links that still work, with how often they were opened,
+  and revokes any of them.
 
-English and German.
+### Make it yours
+
+Under *Settings*: the language (as the phone, English or Deutsch), light, dark or like the phone, the three styles of the web
+app (Playful, Plain, Pixel), ten highlight colors, and small, medium or large cards. The app icon follows the phone's light
+or dark theme and Android's themed icons. On Android 13 or newer the phone's own per-app language setting works too.
+
+## Which Drollery server it needs
+
+Some features need a newer server than the basics:
+
+| Feature | Drollery |
+|---|---|
+| Albums and audiobooks, with their tracks | 0.26 |
+| Soundboards | 0.28 |
+| Several at once, tags, people, tasks, online search | 0.29 |
+| Portraits of people, the full person form | 0.29.1 |
+| Editing people | 0.29.2 |
+| The list of open links, with the song a link is for | 0.29.3 |
+| Cut, card image, making albums and movies | 0.30 |
+
+The app says so when the server is too old for something you try.
 
 ## Set it up
 
-1. Install the APK (Android 8 or newer).
+1. Download the APK from the releases page ([GitHub](https://github.com/ScriptKnight-de/drollery-android/releases)) and install it (Android 8 or newer). An update installs over the old version and keeps your settings.
 2. In Drollery on the web, open **Settings > API keys** and create a key of the kind *Android app*.
 3. In the app, enter your server's address and the key.
 

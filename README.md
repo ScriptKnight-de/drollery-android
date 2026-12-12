@@ -130,3 +130,10 @@ app/    Jetpack Compose
 
 MIT licensed, see [LICENSE](LICENSE). The fonts are under the SIL Open Font License:
 [Almendra](licenses/Almendra-OFL.txt) and [Pixelify Sans](licenses/PixelifySans-OFL.txt).
+
+---
+
+<p align="center">
+  <sub>Free and open source. If it saves you time, you can say thanks on Ko-fi.</sub><br>
+  <a href="https://ko-fi.com/scriptknight"><img src="docs/kofi_logo.png" alt="Support me on Ko-fi" height="36"></a>
+</p>

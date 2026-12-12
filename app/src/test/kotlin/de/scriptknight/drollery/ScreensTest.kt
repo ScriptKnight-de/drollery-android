@@ -225,7 +225,9 @@ class ScreensTest {
         try {
             ActivityScenario.launch(MainActivity::class.java).use {
                 waitFor("Greatest Toots")
-                press("Soundboards")
+                press("More")                                      // the menu next to refresh holds the soundboards and the people
+                waitFor("Soundboards")
+                tap("Soundboards").performSemanticsAction(SemanticsActions.OnClick)
                 waitFor("Test board")
                 tap("Test board").performSemanticsAction(SemanticsActions.OnClick)
                 waitFor("This soundboard is empty.")

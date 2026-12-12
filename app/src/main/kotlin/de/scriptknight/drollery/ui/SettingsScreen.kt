@@ -1,5 +1,10 @@
 package de.scriptknight.drollery.ui
 
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import android.net.Uri
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -42,6 +47,8 @@ import de.scriptknight.drollery.activity
 import de.scriptknight.drollery.R
 import de.scriptknight.drollery.Style
 import de.scriptknight.drollery.drollery
+
+private const val KOFI = "https://ko-fi.com/scriptknight"
 
 private val LANGUAGES = listOf(Language.SYSTEM to R.string.language_system, Language.ENGLISH to R.string.language_english, Language.GERMAN to R.string.language_german)
 private val MODES = listOf(Mode.SYSTEM to R.string.mode_system, Mode.LIGHT to R.string.mode_light, Mode.DARK to R.string.mode_dark)
@@ -97,6 +104,17 @@ fun SettingsScreen(onBack: () -> Unit, onConnected: () -> Unit, onDisconnected: 
                 ConnectForm(onConnected)
                 SecondaryButton(onClick = { context.drollery.disconnect(); onDisconnected() }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.disconnect))
+                }
+            }
+            // the last thing on the page: where to say thanks
+            Panel(heading = stringResource(R.string.support)) {
+                Text(stringResource(R.string.support_text))
+                PrimaryButton(onClick = {
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(KOFI))) }
+                }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(painterResource(R.drawable.ic_kofi), null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.support_kofi))
                 }
             }
         }

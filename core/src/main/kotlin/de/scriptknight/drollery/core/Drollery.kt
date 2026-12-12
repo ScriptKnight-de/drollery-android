@@ -179,6 +179,20 @@ class Drollery(val base: String, private val key: String, client: OkHttpClient =
         return parsed(newer(request("/api/v1/people").post(body.json()).build())) { JSONObject(it).let { p -> Person(p.getInt("id"), p.getString("name"), if (p.isNull("picture_url")) null else p.optString("picture_url").ifEmpty { null }) } }
     }
 
+    fun person(id: Int): PersonDetails = parsed(newer(request("/api/v1/people/$id").build())) { personDetails(JSONObject(it)) }
+
+    /** Change a person: every field is sent, so a cleared one is cleared. [removePicture] drops the picture, [pictureUrl] fetches a new one (needs Drollery 0.29.2). */
+    fun editPerson(
+        id: Int, name: String, firstName: String, surname: String, birthday: String, gender: String, link: String,
+        pictureUrl: String = "", removePicture: Boolean = false,
+    ): PersonDetails {
+        val body = JSONObject().put("name", name.trim()).put("first_name", firstName.trim()).put("surname", surname.trim())
+            .put("birthday", birthday.trim()).put("gender", gender).put("link", link.trim())
+        if (pictureUrl.isNotBlank()) body.put("picture_url", pictureUrl.trim())
+        if (removePicture) body.put("remove_picture", true)
+        return parsed(newer(request("/api/v1/people/$id").patch(body.json()).build())) { personDetails(JSONObject(it)) }
+    }
+
     /** Give a person a picture from a file (needs Drollery 0.29.1). */
     fun setPersonPicture(id: Int, name: String, content: RequestBody) {
         val form = MultipartBody.Builder().setType(MultipartBody.FORM).addFormDataPart("file", name, content).build()
@@ -234,7 +248,7 @@ class Drollery(val base: String, private val key: String, client: OkHttpClient =
     private fun newer(request: Request): String = try {
         call(request)
     } catch (e: DrolleryException) {
-        if (e.status == 405) throw DrolleryException(405, "This needs a newer Drollery server (0.29.1 or later)", e) else throw e
+        if (e.status == 405) throw DrolleryException(405, "This needs a newer Drollery server (0.29.2 or later)", e) else throw e
     }
 
     private fun call(request: Request): String = execute(request) { it.body?.string().orEmpty() }

@@ -45,6 +45,11 @@ data class Me(val username: String, val version: String)
 /** [picture] is the path of the person's small portrait on the server, if they have one. */
 data class Person(val id: Int, val name: String, val picture: String? = null)
 
+/** Everything the server knows about one person (the fields of the web form). */
+data class PersonDetails(
+    val id: Int, val name: String, val firstName: String, val surname: String, val birthday: String, val gender: String, val link: String, val picture: String?,
+)
+
 /** What a bulk action did: items changed, ids that were not there, and the token that takes a delete back. */
 data class Bulk(val done: Int, val gone: Int, val undo: String?)
 
@@ -113,4 +118,8 @@ internal fun item(o: JSONObject) = Item(
     thumbUrl = versioned(o.textOrNull("thumb_url"), o),
     cardUrl = versioned(o.textOrNull("card_url"), o),
     people = o.optJSONArray("people")?.let { list -> (0 until list.length()).map { list.getJSONObject(it).let { p -> Person(p.getInt("id"), p.optString("name"), if (p.isNull("picture_url")) null else p.optString("picture_url").ifEmpty { null }) } } }.orEmpty(),
+)
+
+internal fun personDetails(o: JSONObject) = PersonDetails(
+    o.getInt("id"), o.text("name"), o.text("first_name"), o.text("surname"), o.text("birthday"), o.text("gender"), o.text("link"), o.textOrNull("picture_url"),
 )

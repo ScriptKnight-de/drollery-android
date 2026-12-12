@@ -231,4 +231,6 @@
     <string name="change_picture">Change</string>
     <string name="remove_picture">Remove</string>
     <string name="picture_link">or the address of a picture</string>
+    <string name="person_saved">%1$s saved</string>
+    <string name="edit_person">Edit person</string>
 </resources>

@@ -84,6 +84,19 @@ class DrolleryTest {
         assert(sent.getHeader("Content-Type")!!.startsWith("multipart/form-data"))
     }
 
+    @Test fun `a person is read and changed`() {
+        answer("""{"id":7,"name":"Grace","first_name":"G","surname":"Hopper","birthday":"1906-12-09","gender":"female","link":"","picture_url":"/people/7/picture?v=1"}""")
+        val p = api.person(7)
+        assertEquals("Hopper", p.surname)
+        assertEquals("/people/7/picture?v=1", p.picture)
+        server.takeRequest()
+        answer("""{"id":7,"name":"Grace","first_name":"G","surname":"H","birthday":"","gender":"","link":"","picture_url":null}""")
+        assertNull(api.editPerson(7, "Grace", "G", "H", "", "", "", removePicture = true).picture)
+        val sent = server.takeRequest()
+        assertEquals("PATCH", sent.method)
+        assertEquals(true, JSONObject(sent.body.readUtf8()).getBoolean("remove_picture"))
+    }
+
     @Test fun `an old server is told apart from other errors, and a single item lists its people`() {
         answer("""{"detail":"Method Not Allowed"}""", 405)
         val e = assertFailsWith<DrolleryException> { api.bulk(listOf(1), "delete") }

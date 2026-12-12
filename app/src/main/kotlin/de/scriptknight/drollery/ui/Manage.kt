@@ -159,23 +159,41 @@ fun PeopleScreen(api: Drollery, onBack: () -> Unit) {
     var message by remember { mutableStateOf("") }
     var failed by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<Int?>(null) }          // the person being changed; null = a new one
+    var current by remember { mutableStateOf<String?>(null) }       // the picture they have now
+    var removePicture by remember { mutableStateOf(false) }
     val choose = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { if (it != null) picture = it }
     LaunchedEffect(query, message) {
         delay(200)
         runCatching { withContext(Dispatchers.IO) { api.people(query.trim(), 50) } }.onSuccess { all = it }
     }
+    fun clear() {
+        alias = ""; first = ""; last = ""; birthday = ""; gender = ""; link = ""; pictureUrl = ""; picture = null
+        editing = null; current = null; removePicture = false
+    }
+    fun edit(person: Person) {
+        scope.launch {
+            runCatching { withContext(Dispatchers.IO) { api.person(person.id) } }.onSuccess {
+                clear()
+                editing = it.id; alias = it.name; first = it.firstName; last = it.surname; birthday = it.birthday; gender = it.gender; link = it.link; current = it.picture
+                message = ""
+            }.onFailure { message = context.explain(it); failed = true }
+        }
+    }
     fun save() {
         busy = true
+        val id = editing
         scope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
-                    val person = api.createPerson(alias, first, last, birthday, gender, link, if (picture == null) pictureUrl else "")
+                    val person = if (id == null) api.createPerson(alias, first, last, birthday, gender, link, if (picture == null) pictureUrl else "")
+                    else api.editPerson(id, alias, first, last, birthday, gender, link, if (picture == null) pictureUrl else "", removePicture && picture == null).let { Person(it.id, it.name) }
                     picture?.let { uri -> context.describeFile(uri).let { f -> api.setPersonPicture(person.id, f.name, context.body(f)) } }
                     person
                 }
             }.onSuccess {
-                message = context.getString(R.string.person_added, it.name); failed = false
-                alias = ""; first = ""; last = ""; birthday = ""; gender = ""; link = ""; pictureUrl = ""; picture = null
+                message = context.getString(if (id == null) R.string.person_added else R.string.person_saved, it.name); failed = false
+                clear()
             }.onFailure { message = context.explain(it); failed = true }
             busy = false
         }
@@ -183,7 +201,7 @@ fun PeopleScreen(api: Drollery, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().wall()) {
         Header(stringResource(R.string.people), navigation = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } })
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Panel(heading = stringResource(R.string.new_person)) {
+            Panel(heading = stringResource(if (editing == null) R.string.new_person else R.string.edit_person)) {
                 OutlinedTextField(alias, { alias = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.alias)) }, singleLine = true)
                 OutlinedTextField(first, { first = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.first_name)) }, singleLine = true)
                 OutlinedTextField(last, { last = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.surname)) }, singleLine = true)
@@ -198,18 +216,22 @@ fun PeopleScreen(api: Drollery, onBack: () -> Unit) {
                 OutlinedTextField(link, { link = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.social_link)) }, singleLine = true)
                 Text(stringResource(R.string.picture), style = MaterialTheme.typography.labelLarge)
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    picture?.let { coil.compose.AsyncImage(it, null, Modifier.size(64.dp).clip(androidx.compose.foundation.shape.CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop) }
-                    SecondaryButton(onClick = { choose.launch("image/*") }) { Text(stringResource(if (picture == null) R.string.choose_picture else R.string.change_picture)) }
-                    if (picture != null) TextButton(onClick = { picture = null }) { Text(stringResource(R.string.remove_picture)) }
+                    val shown: Any? = picture ?: current?.takeIf { !removePicture }?.let { api.absolute(it) }
+                    if (shown != null) coil.compose.AsyncImage(shown, null, Modifier.size(64.dp).clip(androidx.compose.foundation.shape.CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                    SecondaryButton(onClick = { choose.launch("image/*") }) { Text(stringResource(if (shown == null) R.string.choose_picture else R.string.change_picture)) }
+                    if (shown != null) TextButton(onClick = { if (picture != null) picture = null else removePicture = true }) { Text(stringResource(R.string.remove_picture)) }
                 }
                 if (picture == null) OutlinedTextField(pictureUrl, { pictureUrl = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.picture_link)) }, singleLine = true)
-                PrimaryButton(enabled = !busy && (alias.isNotBlank() || first.isNotBlank() || last.isNotBlank()), onClick = ::save) { Text(stringResource(R.string.create)) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PrimaryButton(enabled = !busy && (alias.isNotBlank() || first.isNotBlank() || last.isNotBlank()), onClick = ::save) { Text(stringResource(if (editing == null) R.string.create else R.string.save)) }
+                    if (editing != null) SecondaryButton(onClick = { clear() }) { Text(stringResource(R.string.cancel)) }
+                }
                 if (message.isNotEmpty()) Text(message, color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
             }
             Panel(heading = stringResource(R.string.people)) {
                 OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.search_people)) }, singleLine = true)
                 if (all.isEmpty()) Text(stringResource(R.string.no_people))
-                for (person in all) Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                for (person in all) Row(Modifier.fillMaxWidth().clickable { edit(person) }.padding(vertical = 4.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Avatar(person, api, 40.dp)
                     Text(person.name, style = MaterialTheme.typography.bodyLarge)
                 }

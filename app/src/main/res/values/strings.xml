@@ -233,4 +233,6 @@
     <string name="picture_link">or the address of a picture</string>
     <string name="person_saved">%1$s saved</string>
     <string name="edit_person">Edit person</string>
+    <string name="previous_track">Previous track</string>
+    <string name="next_track">Next track</string>
 </resources>

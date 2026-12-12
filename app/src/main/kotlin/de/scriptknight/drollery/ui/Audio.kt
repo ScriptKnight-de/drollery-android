@@ -17,6 +17,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -110,19 +112,15 @@ private fun Player.start(items: List<MediaItem>, index: Int) {
 }
 
 /** The controls when the service is playing this, else a button that makes it. Opening a screen interrupts nothing. */
-@OptIn(UnstableApi::class)
 @Composable
 private fun NowControls(player: Player?, mine: Boolean, onPlay: () -> Unit) {
     if (player != null && mine) {
-        AndroidView(
-            factory = { PlayerView(it).apply { controllerShowTimeoutMs = 0; controllerHideOnTouch = false } },
-            update = {
-                it.player = player
-                it.showController()          // not shown by itself when the sound is already playing, which leaves a black box
-            },
-            onRelease = { it.player = null },
-            modifier = Modifier.fillMaxWidth().height(160.dp),
-        )
+        // our own bar, not the video view: that one is a black box where a picture would be
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { player.seekToPreviousMediaItem() }) { Icon(painterResource(R.drawable.ic_previous), stringResource(R.string.previous_track)) }
+            Box(Modifier.weight(1f)) { VideoControls(player, fullscreen = false, onFullscreen = null) }
+            IconButton(onClick = { player.seekToNextMediaItem() }) { Icon(painterResource(R.drawable.ic_next), stringResource(R.string.next_track)) }
+        }
     } else {
         PrimaryButton(onClick = onPlay, enabled = player != null, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Filled.PlayArrow, null)

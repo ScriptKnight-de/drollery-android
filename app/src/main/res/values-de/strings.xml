@@ -232,4 +232,6 @@
     <string name="picture_link">oder die Adresse eines Bildes</string>
     <string name="person_saved">%1$s gespeichert</string>
     <string name="edit_person">Person bearbeiten</string>
+    <string name="previous_track">Vorheriger Titel</string>
+    <string name="next_track">Nächster Titel</string>
 </resources>

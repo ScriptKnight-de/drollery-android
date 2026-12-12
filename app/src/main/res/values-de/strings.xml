@@ -234,4 +234,11 @@
     <string name="edit_person">Person bearbeiten</string>
     <string name="previous_track">Vorheriger Titel</string>
     <string name="next_track">Nächster Titel</string>
+    <string name="share_song">%1$s teilen</string>
+    <string name="open_links">Offene Links</string>
+    <string name="whole_item">Das ganze Element</string>
+    <string name="link_state">%1$s · %2$d Mal geöffnet</string>
+    <string name="until">bis %1$s</string>
+    <string name="revoke">Widerrufen</string>
+    <string name="revoke_ask">Den Link zu %1$s widerrufen? Er funktioniert danach sofort nicht mehr.</string>
 </resources>

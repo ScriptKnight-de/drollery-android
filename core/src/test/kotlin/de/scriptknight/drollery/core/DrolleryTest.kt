@@ -97,6 +97,34 @@ class DrolleryTest {
         assertEquals(true, JSONObject(sent.body.readUtf8()).getBoolean("remove_picture"))
     }
 
+    @Test fun `one track of an album is shared by link or as a file`() {
+        answer("""{"url":"https://x.example/s/abc"}""", 201)
+        assertEquals("https://x.example/s/abc", api.share(5, 3600, track = 12))
+        assertEquals(12, JSONObject(server.takeRequest().body.readUtf8()).getInt("track_id"))
+        server.enqueue(MockResponse().setHeader("Content-Disposition", "inline; filename=\"01 Intro.mp3\"").setHeader("Content-Type", "audio/mpeg").setBody("abc"))
+        val folder = java.nio.file.Files.createTempDirectory("tracks").toFile()
+        val (file, type) = api.downloadNamed("/albums/5/track/12", folder, "fallback.mp3")
+        assertEquals("01 Intro.mp3", file.name)
+        assertEquals("audio/mpeg", type)
+        assertEquals("abc", file.readText())
+        folder.deleteRecursively()
+    }
+
+    @Test fun `open links are listed and can be revoked`() {
+        answer("""{"shares":[{"id":4,"track_id":12,"track_title":"Intro","url":"https://x/s/a","status":"active","expires_at":1.8e9,"views":3},
+            {"id":5,"track_id":null,"track_title":null,"url":"https://x/s/b","status":"revoked","expires_at":null,"views":0}]}""")
+        val links = api.shares(5)
+        assertEquals(listOf(true, false), links.map { it.open })
+        assertEquals("Intro", links[0].trackTitle)
+        assertNull(links[1].trackTitle)
+        server.takeRequest()
+        answer("", 204)
+        api.revoke(4)
+        val sent = server.takeRequest()
+        assertEquals("DELETE", sent.method)
+        assertEquals("/api/v1/shares/4", sent.path)
+    }
+
     @Test fun `an old server is told apart from other errors, and a single item lists its people`() {
         answer("""{"detail":"Method Not Allowed"}""", 405)
         val e = assertFailsWith<DrolleryException> { api.bulk(listOf(1), "delete") }

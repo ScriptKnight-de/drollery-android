@@ -58,3 +58,12 @@ fun Context.fetchForSharing(api: Drollery, item: Item): Intent {
     return Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         .apply { clipData = android.content.ClipData.newRawUri("", uri) }
 }
+
+/** Fetch one track of an album and hand it to another app as a file. Blocks. */
+fun Context.fetchTrackForSharing(api: Drollery, track: de.scriptknight.drollery.core.Track): Intent {
+    val folder = File(cacheDir, "shared").apply { deleteRecursively(); mkdirs() }
+    val (file, mime) = api.downloadNamed(track.url, folder, track.title.ifBlank { "track" } + ".mp3")
+    val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
+    return Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        .apply { clipData = android.content.ClipData.newRawUri("", uri) }
+}

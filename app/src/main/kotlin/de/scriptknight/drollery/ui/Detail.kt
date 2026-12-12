@@ -73,6 +73,7 @@ fun DetailScreen(id: Int, api: Drollery, onBack: () -> Unit, onChanged: () -> Un
     var busy by remember(id) { mutableStateOf("") }
     var ask by remember(id) { mutableStateOf(Ask.NONE) }
     var fullscreen by rememberSaveable(id) { mutableStateOf(false) }
+    var sharesChanged by remember(id) { mutableStateOf(0) }       // counts the links made here, so the list of open links reloads
     val scroll = rememberScrollState()                    // kept here, so leaving fullscreen is back at the same place
 
     /** Run something that talks to the server, saying what is going on and what went wrong. */
@@ -136,7 +137,7 @@ fun DetailScreen(id: Int, api: Drollery, onBack: () -> Unit, onChanged: () -> Un
                 Text(it.title, style = MaterialTheme.typography.headlineSmall)
                 if (it.description.isNotBlank()) Text(it.description, style = MaterialTheme.typography.bodyLarge)
             }
-            if (it.kind == "album") Panel { AlbumTracks(api, it) }
+            if (it.kind == "album") Panel { AlbumTracks(api, it, onShared = { sharesChanged++ }) }
 
             if (busy.isNotBlank()) Panel { Text(busy) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -175,6 +176,7 @@ fun DetailScreen(id: Int, api: Drollery, onBack: () -> Unit, onChanged: () -> Un
                 SecondaryButton(onClick = { ask = Ask.PEOPLE }) { Text(stringResource(R.string.edit_people)) }
             }
             TaskButtons(api, it, onMessage = { m -> Toast.makeText(context, m, Toast.LENGTH_LONG).show() }, onFailure = { e -> error = context.explain(e) }, onLookup = { ask = Ask.LOOKUP })
+            SharedLinks(api, it.id, sharesChanged) { e -> context.explain(e) }
             Facts(it)
             if (it.transcript.isNotBlank()) Transcript(it.transcript)
         }
@@ -209,6 +211,7 @@ fun DetailScreen(id: Int, api: Drollery, onBack: () -> Unit, onChanged: () -> Un
                         TextButton(onClick = {
                             ask = Ask.NONE
                             work(" ", { api.share(current.id, seconds) }) { url ->
+                                sharesChanged++
                                 context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url), null))
                             }
                         }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(label)) }

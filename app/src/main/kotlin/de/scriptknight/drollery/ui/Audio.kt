@@ -1,5 +1,11 @@
 package de.scriptknight.drollery.ui
 
+import de.scriptknight.drollery.fetchTrackForSharing
+import de.scriptknight.drollery.core.Track
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.rememberCoroutineScope
+import android.content.Intent
 import android.content.ComponentName
 import android.net.Uri
 import androidx.annotation.OptIn
@@ -168,11 +174,14 @@ fun Sound(api: Drollery, item: Item) {
 
 /** The player and track list of an album or audiobook. Tracks play one after the other; a tap jumps to one. */
 @Composable
-fun AlbumTracks(api: Drollery, item: Item) {
+fun AlbumTracks(api: Drollery, item: Item, onShared: () -> Unit = {}) {
     val context = LocalContext.current
     var album by remember(item.id) { mutableStateOf<Album?>(null) }
     var problem by remember(item.id) { mutableStateOf("") }
     var attempt by remember(item.id) { mutableStateOf(0) }
+    var sharing by remember(item.id) { mutableStateOf<Track?>(null) }     // the song whose sharing options are open
+    var working by remember(item.id) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(item.id, attempt) {
         problem = ""
@@ -223,8 +232,46 @@ fun AlbumTracks(api: Drollery, item: Item) {
                 Text("${track.position}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(track.title, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 track.duration?.let { Text(clock(it), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                IconButton(onClick = { sharing = track }, Modifier.size(24.dp)) { Icon(painterResource(R.drawable.ic_share), stringResource(R.string.share_song, track.title)) }
             }
         }
+    }
+
+    sharing?.let { track ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { if (!working) sharing = null },
+            title = { Text(track.title) },
+            text = {
+                Column {
+                    TextButton(enabled = !working, modifier = Modifier.fillMaxWidth(), onClick = {
+                        working = true
+                        scope.launch {
+                            runCatching { withContext(Dispatchers.IO) { context.fetchTrackForSharing(api, track) } }
+                                .onSuccess { sharing = null; context.startActivity(Intent.createChooser(it, null)) }
+                                .onFailure { sharing = null; problem = context.explain(it) }
+                            working = false
+                        }
+                    }) { Text(stringResource(if (working) R.string.preparing else R.string.send_file)) }
+                    Text(stringResource(R.string.link_for), Modifier.padding(start = 12.dp, top = 8.dp), style = MaterialTheme.typography.labelLarge)
+                    for ((label, seconds) in listOf(R.string.one_hour to 3600, R.string.one_day to 86400, R.string.seven_days to 7 * 86400, R.string.forever to null)) {
+                        TextButton(enabled = !working, modifier = Modifier.fillMaxWidth(), onClick = {
+                            working = true
+                            scope.launch {
+                                runCatching { withContext(Dispatchers.IO) { api.share(item.id, seconds, track.id) } }
+                                    .onSuccess { url ->
+                                        sharing = null
+                                        onShared()
+                                        context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url), null))
+                                    }
+                                    .onFailure { sharing = null; problem = context.explain(it) }
+                                working = false
+                            }
+                        }) { Text(stringResource(label)) }
+                    }
+                }
+            },
+            confirmButton = { TextButton(enabled = !working, onClick = { sharing = null }) { Text(stringResource(R.string.cancel)) } },
+        )
     }
 }
 

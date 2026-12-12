@@ -50,6 +50,13 @@ data class PersonDetails(
     val id: Int, val name: String, val firstName: String, val surname: String, val birthday: String, val gender: String, val link: String, val picture: String?,
 )
 
+/** A public link to an item (or to one track of an album). [status] is active, permanent, expired or revoked. */
+data class ShareLink(
+    val id: Int, val trackTitle: String?, val url: String, val status: String, val expiresAt: Double?, val views: Int,
+) {
+    val open get() = status == "active" || status == "permanent"
+}
+
 /** What a bulk action did: items changed, ids that were not there, and the token that takes a delete back. */
 data class Bulk(val done: Int, val gone: Int, val undo: String?)
 
@@ -122,4 +129,8 @@ internal fun item(o: JSONObject) = Item(
 
 internal fun personDetails(o: JSONObject) = PersonDetails(
     o.getInt("id"), o.text("name"), o.text("first_name"), o.text("surname"), o.text("birthday"), o.text("gender"), o.text("link"), o.textOrNull("picture_url"),
+)
+
+internal fun shareLink(o: JSONObject) = ShareLink(
+    o.getInt("id"), o.textOrNull("track_title"), o.getString("url"), o.optString("status"), if (o.isNull("expires_at")) null else o.optDouble("expires_at"), o.optInt("views"),
 )

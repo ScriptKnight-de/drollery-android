@@ -34,6 +34,10 @@ headphones. Videos pause when you leave.
 Press the pencil to add sounds, drag them into order, rename or delete a board; or add a sound from its own page. Boards
 are shared with the web app. This needs Drollery 0.28 or newer on the server.
 
+**Sharing.** Every song of an album has its own share button: send the file itself, or make a link to just that song. The
+"Open links" panel on an item's page lists the links that still work, with how often they were opened, and revokes any of
+them (this needs Drollery 0.29.3 on the server).
+
 **Several at once.** Press and hold a card to start picking; tap more cards, then tag them, add or remove people, start the
 AI steps or delete them (a delete can be undone for a minute). **Tags** are typed as labels with suggestions from your
 library, and a tag on an item's page is removed by a tap. **People** are in the menu next to the refresh button, next to

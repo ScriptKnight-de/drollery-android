@@ -221,10 +221,36 @@ class Drollery(val base: String, private val key: String, client: OkHttpClient =
         }
 
     /** A public link to one item; [seconds] null means it works until it is revoked. */
-    fun share(id: Int, seconds: Int?): String {
+    fun share(id: Int, seconds: Int?, track: Int? = null): String {
         val body = JSONObject().put("expires_in", seconds ?: JSONObject.NULL)
+        track?.let { body.put("track_id", it) }                  // one track of an album
         return parsed(call(request("/api/v1/items/$id/shares").post(body.json()).build())) { JSONObject(it).getString("url") }
     }
+
+    /** The links made for an item, newest first (those that still work and those that no longer do). */
+    fun shares(id: Int): List<ShareLink> = parsed(call(request("/api/v1/items/$id/shares").build())) { text ->
+        val list = JSONObject(text).getJSONArray("shares")
+        (0 until list.length()).map { shareLink(list.getJSONObject(it)) }
+    }
+
+    /** Take a link away: it stops working at once. */
+    fun revoke(shareId: Int) {
+        call(request("/api/v1/shares/$shareId").delete().build())
+    }
+
+    /**
+     * Fetch a file of the server into [folder] under the name the server gives it (an album track's own file name), or
+     * [fallback]. Returns the file and its type.
+     */
+    fun downloadNamed(path: String, folder: File, fallback: String): Pair<File, String> =
+        execute(Request.Builder().url(absolute(path)).build()) { response ->
+            val body = response.body ?: throw DrolleryException(response.code, "empty answer")
+            val given = Regex("filename\\*?=(?:UTF-8'')?\"?([^\";]+)").find(response.header("Content-Disposition").orEmpty())?.groupValues?.get(1)
+            val name = java.net.URLDecoder.decode(given ?: fallback, "UTF-8").replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]+"), " ").trim().take(120).ifEmpty { fallback }
+            val target = File(folder, name)
+            target.outputStream().use { out -> body.byteStream().copyTo(out) }
+            target to (response.header("Content-Type")?.substringBefore(';')?.trim() ?: "audio/mpeg")
+        }
 
     /** Fetch a file of the server into [target]. */
     fun download(path: String, target: File) {

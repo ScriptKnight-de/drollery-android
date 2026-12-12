@@ -54,6 +54,7 @@ import de.scriptknight.drollery.core.Candidate
 import de.scriptknight.drollery.core.Drollery
 import de.scriptknight.drollery.core.Item
 import de.scriptknight.drollery.core.Person
+import de.scriptknight.drollery.core.ShareLink
 import de.scriptknight.drollery.core.parseTags
 import de.scriptknight.drollery.explain
 import kotlinx.coroutines.Dispatchers
@@ -466,5 +467,52 @@ fun PeopleRow(people: List<Person>, api: Drollery) {
             Avatar(person, api, 36.dp)
             Text(person.name)
         }
+    }
+}
+
+/** The links that are open for an item, each with a button that takes it away. Nothing is shown when there are none. */
+@Composable
+fun SharedLinks(api: Drollery, itemId: Int, refresh: Int, explain: (Throwable) -> String) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var links by remember(itemId) { mutableStateOf(listOf<ShareLink>()) }
+    var problem by remember(itemId) { mutableStateOf("") }
+    var ask by remember(itemId) { mutableStateOf<ShareLink?>(null) }
+    var again by remember(itemId) { mutableStateOf(0) }
+    LaunchedEffect(itemId, refresh, again) {
+        runCatching { withContext(Dispatchers.IO) { api.shares(itemId) } }.onSuccess { links = it.filter { l -> l.open } }.onFailure { problem = explain(it) }
+    }
+    if (links.isEmpty() && problem.isEmpty()) return
+    Panel(heading = stringResource(R.string.open_links)) {
+        if (problem.isNotEmpty()) Text(problem, color = MaterialTheme.colorScheme.error)
+        for (link in links) Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(link.trackTitle ?: stringResource(R.string.whole_item), style = MaterialTheme.typography.titleSmall)
+            val ends = link.expiresAt?.let { java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date((it * 1000).toLong())) }
+            Text(
+                stringResource(R.string.link_state, ends?.let { context.getString(R.string.until, it) } ?: context.getString(R.string.forever), link.views),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SecondaryButton(onClick = {
+                    context.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, link.url), null))
+                }) { Text(stringResource(R.string.share_link)) }
+                SecondaryButton(onClick = { ask = link }) { Text(stringResource(R.string.revoke), color = MaterialTheme.colorScheme.error) }
+            }
+        }
+    }
+    ask?.let { link ->
+        AlertDialog(
+            onDismissRequest = { ask = null },
+            text = { Text(stringResource(R.string.revoke_ask, link.trackTitle ?: stringResource(R.string.whole_item))) },
+            confirmButton = {
+                TextButton(onClick = {
+                    ask = null
+                    scope.launch {
+                        runCatching { withContext(Dispatchers.IO) { api.revoke(link.id) } }.onSuccess { problem = ""; again++ }.onFailure { problem = explain(it) }
+                    }
+                }) { Text(stringResource(R.string.revoke), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { ask = null }) { Text(stringResource(R.string.cancel)) } },
+        )
     }
 }

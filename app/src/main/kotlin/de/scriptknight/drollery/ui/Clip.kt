@@ -1,5 +1,10 @@
 package de.scriptknight.drollery.ui
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import de.scriptknight.drollery.describeFile
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -89,12 +94,24 @@ sealed interface Draft {
     }
 }
 
+private val ALBUMS = setOf("album", "audiobook")
+private val MOVIES = setOf("movie", "parody", "synchro")
+
 /** Holds what was typed and picked, and keeps sending when the screen is turned. */
 class ClipModel : ViewModel() {
     var title by mutableStateOf("")
     var description by mutableStateOf("")
     var tags by mutableStateOf("")
     var people by mutableStateOf(listOf<Person>())
+    /** What several audio files or one video are saved as: "" (each on its own), album, audiobook, movie, parody or synchro. */
+    var saveAs by mutableStateOf("")
+    var artist by mutableStateOf("")
+    var originalTitle by mutableStateOf("")
+    var cover by mutableStateOf<android.net.Uri?>(null)
+    var lookupAfter by mutableStateOf(true)
+    /** The album or movie that was made, so its details can be looked up right away. */
+    var madeId by mutableStateOf<Int?>(null)
+        private set
     var tagIdeas by mutableStateOf(listOf<String>())
         private set
     var knownPeople by mutableStateOf(listOf<Person>())
@@ -186,7 +203,22 @@ class ClipModel : ViewModel() {
                         }
                         is Draft.Files -> {
                             val files = draft.fitting
-                            if (files.size == 1) {
+                            if (saveAs in ALBUMS && files.isNotEmpty()) {
+                                progress = context.getString(R.string.saving)
+                                val made = api.createAlbum(
+                                    files.map { it.name to context.body(it) },
+                                    cover?.let { uri -> context.describeFile(uri).let { f -> f.name to context.body(f) } },
+                                    details.title, artist, saveAs, details.description, details.tags,
+                                )
+                                if (details.people.isNotEmpty() && made.created) api.update(made.id, people = details.people)
+                                if (lookupAfter && made.created) madeId = made.id
+                                said(context, made.created)
+                            } else if (saveAs in MOVIES && files.size == 1) {
+                                val made = api.createMovie(files[0].name, context.body(files[0]), details.title, originalTitle, saveAs, details.description, details.tags)
+                                if (details.people.isNotEmpty() && made.created) api.update(made.id, people = details.people)
+                                if (lookupAfter && made.created) madeId = made.id
+                                said(context, made.created)
+                            } else if (files.size == 1) {
                                 said(context, api.upload(files[0].name, context.body(files[0]), details).created)
                             } else {
                                 val byAddress = files.associateBy { it.uri.toString() }
@@ -241,6 +273,7 @@ fun ClipScreen(draft: Draft, model: ClipModel, onClose: () -> Unit) {
             if (model.done.isNotEmpty()) {
                 Panel {
                     Text(model.done, style = MaterialTheme.typography.titleMedium)
+                    model.madeId?.let { made -> LookupAfter(app.api, made) }
                     PrimaryButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.close)) }
                 }
                 return@Column
@@ -271,6 +304,19 @@ fun ClipScreen(draft: Draft, model: ClipModel, onClose: () -> Unit) {
             }
         }
     }
+}
+
+/** After an album or movie was made: the button for the online search of its details. */
+@Composable
+private fun LookupAfter(api: Drollery?, id: Int) {
+    val context = LocalContext.current
+    var item by remember(id) { mutableStateOf<de.scriptknight.drollery.core.Item?>(null) }
+    var open by remember(id) { mutableStateOf(false) }
+    var done by remember(id) { mutableStateOf(false) }
+    LaunchedEffect(id) { if (api != null) item = runCatching { withContext(Dispatchers.IO) { api.item(id) } }.getOrNull() }
+    val found = item
+    if (api != null && found != null && !done) SecondaryButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.task_lookup)) }
+    if (open && api != null && found != null) LookupDialog(api, found, onClose = { open = false; if (it) done = true }, explain = { context.explain(it) })
 }
 
 @Composable
@@ -311,6 +357,37 @@ private fun Preview(draft: Draft) {
                 }
             }
         }
+    }
+}
+
+/** Several sounds can be one album or audiobook, a single video a movie, parody or synchro, each with its online search. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SaveAs(draft: Draft.Files, model: ClipModel) {
+    val files = draft.fitting
+    val sounds = files.isNotEmpty() && files.all { it.mime.startsWith("audio/") }
+    val film = files.size == 1 && files[0].mime.startsWith("video/")
+    if (!sounds && !film) return
+    val ways = if (sounds) listOf("" to R.string.save_as_each, "album" to R.string.kind_album, "audiobook" to R.string.kind_audiobook)
+    else listOf("" to R.string.save_as_clip, "movie" to R.string.kind_movie, "parody" to R.string.kind_parody, "synchro" to R.string.kind_synchro)
+    val pickCover = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { if (it != null) model.cover = it }
+    Text(stringResource(R.string.save_as), style = MaterialTheme.typography.labelLarge)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for ((value, label) in ways) FilterChip(selected = model.saveAs == value, onClick = { model.saveAs = value }, label = { Text(stringResource(label)) })
+    }
+    if (model.saveAs in setOf("album", "audiobook")) {
+        OutlinedTextField(model.artist, { model.artist = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.artist)) }, singleLine = true)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            model.cover?.let { AsyncImage(it, null, Modifier.size(48.dp), contentScale = ContentScale.Crop) }
+            SecondaryButton(onClick = { pickCover.launch("image/*") }) { Text(stringResource(if (model.cover == null) R.string.choose_cover else R.string.change_picture)) }
+        }
+    }
+    if (model.saveAs in setOf("movie", "parody", "synchro")) {
+        OutlinedTextField(model.originalTitle, { model.originalTitle = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.original_title)) }, singleLine = true)
+    }
+    if (model.saveAs.isNotEmpty()) Row(Modifier.fillMaxWidth().toggleable(model.lookupAfter, onValueChange = { model.lookupAfter = it }), verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.material3.Checkbox(model.lookupAfter, null)
+        Text(stringResource(R.string.look_up_after))
     }
 }
 
@@ -397,7 +474,8 @@ private fun DetailsForm(draft: Draft, model: ClipModel) {
     var more by rememberSaveable { mutableStateOf(false) }
     val many = (draft is Draft.Files && draft.fitting.size > 1) || model.picked.size > 1
     Panel {
-        if (!many) OutlinedTextField(model.title, { model.title = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.title)) }, singleLine = true)
+        if (draft is Draft.Files) SaveAs(draft, model)
+        if (!many || model.saveAs.isNotEmpty()) OutlinedTextField(model.title, { model.title = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.title)) }, singleLine = true)
         OutlinedTextField(model.tags, { model.tags = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.tags)) })
         val chosen = parseTags(model.tags)
         val ideas = model.tagIdeas.filter { it !in chosen }.take(8)

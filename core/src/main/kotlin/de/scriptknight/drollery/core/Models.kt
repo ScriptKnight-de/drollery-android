@@ -57,6 +57,15 @@ data class ShareLink(
     val open get() = status == "active" || status == "permanent"
 }
 
+/**
+ * Where an item's card image comes from. [x], [y] and [s] are fractions: the square's top-left corner of the picture's
+ * width and height, and its side of the picture's shorter edge; null while the card is automatic. [t] is the video second.
+ */
+data class CardState(
+    val hasCard: Boolean, val kind: String, val duration: Double, val t: Double, val x: Double?, val y: Double?, val s: Double?,
+    val custom: Boolean, val hasPicture: Boolean,
+)
+
 /** What a bulk action did: items changed, ids that were not there, and the token that takes a delete back. */
 data class Bulk(val done: Int, val gone: Int, val undo: String?)
 
@@ -133,4 +142,10 @@ internal fun personDetails(o: JSONObject) = PersonDetails(
 
 internal fun shareLink(o: JSONObject) = ShareLink(
     o.getInt("id"), o.textOrNull("track_title"), o.getString("url"), o.optString("status"), if (o.isNull("expires_at")) null else o.optDouble("expires_at"), o.optInt("views"),
+)
+
+internal fun cardState(o: JSONObject) = CardState(
+    o.optBoolean("has_card"), o.optString("kind"), o.optDouble("duration", 0.0), o.optDouble("t", 0.0),
+    if (o.isNull("x")) null else o.optDouble("x"), if (o.isNull("y")) null else o.optDouble("y"), if (o.isNull("s")) null else o.optDouble("s"),
+    o.optBoolean("custom"), o.optBoolean("has_picture", true),
 )

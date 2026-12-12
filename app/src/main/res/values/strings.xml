@@ -242,4 +242,32 @@
     <string name="until">until %1$s</string>
     <string name="revoke">Revoke</string>
     <string name="revoke_ask">Revoke the link to %1$s? It stops working at once.</string>
+    <string name="card_image">Card image</string>
+    <string name="card_no_picture">This album has no cover yet. Choose a picture of your own to start from.</string>
+    <string name="card_moment">Moment: %1$s</string>
+    <string name="card_saved">Saved. It now shows in the library.</string>
+    <string name="card_own_picture">Use my own picture</string>
+    <string name="card_automatic">Back to automatic</string>
+    <string name="save_as">Save as</string>
+    <string name="save_as_each">Each on its own</string>
+    <string name="save_as_clip">A clip</string>
+    <string name="kind_audiobook">Audiobook</string>
+    <string name="kind_parody">Parody</string>
+    <string name="kind_synchro">Synchro (dub)</string>
+    <string name="artist">Artist</string>
+    <string name="choose_cover">Choose a cover</string>
+    <string name="original_title">Original title</string>
+    <string name="look_up_after">Look up details online afterwards</string>
+    <string name="cut">Cut</string>
+    <string name="cut_hint">Choose the part to keep. The cut is made on the server and added as a new item with the same title, tags and people. The original stays as it is.</string>
+    <string name="cut_range">From %1$s to %2$s: %3$s long</string>
+    <string name="cut_start_here">Start here</string>
+    <string name="cut_end_here">End here</string>
+    <string name="cut_play">Play the cut</string>
+    <string name="cut_replace">Replace the original with the cut (the original is deleted)</string>
+    <string name="cut_queued">Cutting in the background. The new clip shows up in the library when it is done.</string>\n    <string name="language">Language</string>
+    <string name="language_pick">Language of the app</string>
+    <string name="language_system">As the phone</string>
+    <string name="language_english">English</string>
+    <string name="language_german">Deutsch</string>
 </resources>

@@ -61,7 +61,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class Ask { NONE, LINK, EDIT, DELETE, BOARD, PEOPLE, LOOKUP }
+private enum class Ask { NONE, LINK, EDIT, DELETE, BOARD, PEOPLE, LOOKUP, CARD, CUT }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -151,6 +151,8 @@ fun DetailScreen(id: Int, api: Drollery, onBack: () -> Unit, onChanged: () -> Un
                 PrimaryButton(enabled = busy.isEmpty(), onClick = { ask = Ask.LINK }) { Text(stringResource(R.string.share_link)) }
                 if (it.kind == "audio") SecondaryButton(onClick = { ask = Ask.BOARD }) { Text(stringResource(R.string.add_to_board)) }
                 SecondaryButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(api.itemPage(it.id)))) }) { Text(stringResource(R.string.open_browser)) }
+                if (it.kind == "video" || it.kind == "audio") SecondaryButton(onClick = { ask = Ask.CUT }) { Text(stringResource(R.string.cut)) }
+                if (it.kind != "audio") SecondaryButton(onClick = { ask = Ask.CARD }) { Text(stringResource(R.string.card_image)) }
                 SecondaryButton(onClick = { ask = Ask.EDIT }) { Text(stringResource(R.string.edit)) }
                 SecondaryButton(onClick = { ask = Ask.DELETE }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
             }
@@ -186,6 +188,15 @@ fun DetailScreen(id: Int, api: Drollery, onBack: () -> Unit, onChanged: () -> Un
     when (ask) {
         Ask.NONE -> {}
         Ask.BOARD -> AddToBoard(api, current) { ask = Ask.NONE }
+        Ask.CUT -> TrimEditor(api, current, onClose = { queued ->
+            ask = Ask.NONE
+            if (queued) Toast.makeText(context, R.string.cut_queued, Toast.LENGTH_LONG).show()
+            if (queued) onChanged()
+        }, explain = { context.explain(it) })
+        Ask.CARD -> CardEditor(api, current, onClose = { changed ->
+            ask = Ask.NONE
+            if (changed) work(" ", { api.item(current.id) }) { item = it; onChanged() }
+        }, explain = { context.explain(it) })
         Ask.LOOKUP -> LookupDialog(api, current, onClose = { changed ->
             ask = Ask.NONE
             if (changed) work(" ", { api.item(current.id) }) { item = it; onChanged(); Toast.makeText(context, R.string.details_taken, Toast.LENGTH_SHORT).show() }

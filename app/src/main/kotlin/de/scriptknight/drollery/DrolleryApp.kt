@@ -26,6 +26,8 @@ class DrolleryApp : Application(), ImageLoaderFactory {
         private set
     private var cached: Drollery? = null
 
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(Language.wrap(base))
+
     override fun onCreate() {
         super.onCreate()
         settings = Settings(this)

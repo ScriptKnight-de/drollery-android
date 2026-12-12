@@ -125,6 +125,48 @@ class DrolleryTest {
         assertEquals("/api/v1/shares/4", sent.path)
     }
 
+    @Test fun `a card image is read, cut, replaced by a picture and reset`() {
+        val state = """{"has_card":true,"kind":"video","duration":12.5,"t":3.0,"x":0.1,"y":0.2,"s":0.5,"custom":false,"has_picture":true}"""
+        answer(state)
+        val card = api.card(5)
+        assertEquals(CardState(true, "video", 12.5, 3.0, 0.1, 0.2, 0.5, false, true), card)
+        server.takeRequest()
+        answer(state)
+        api.setCard(5, 3.0, 0.1, 0.2, 0.5)
+        val sent = server.takeRequest()
+        assertEquals("PUT", sent.method)
+        assertEquals(setOf("t", "x", "y", "s"), JSONObject(sent.body.readUtf8()).keySet())
+        answer("""{"has_card":false,"kind":"video","duration":0,"t":0,"x":null,"y":null,"s":null,"custom":false}""")
+        assertNull(api.resetCard(5).x)
+        assertEquals("DELETE", server.takeRequest().method)
+        assert(api.frameUrl(5, 2.5).endsWith("/api/v1/items/5/frame?t=2.5"))
+    }
+
+    @Test fun `an album and a movie are made from files`() {
+        answer("""{"id":8,"created":true}""", 201)
+        val file = "x".toRequestBody("audio/mpeg".toMediaType())
+        assertEquals(Uploaded(8, true), api.createAlbum(listOf("a.mp3" to file, "b.mp3" to file), title = "Hits", artist = "Band", subtype = "audiobook", tags = listOf("old")))
+        val sent = server.takeRequest()
+        assertEquals("/api/v1/albums", sent.path)
+        val text = sent.body.readUtf8()
+        assertEquals(2, Regex("name=\"files\"").findAll(text).count())
+        assert("audiobook" in text && "Band" in text)
+        answer("""{"id":9,"created":true}""", 201)
+        assertEquals(9, api.createMovie("m.mp4", "x".toRequestBody("video/mp4".toMediaType()), title = "Quest", originalTitle = "Q", subtype = "parody").id)
+        assertEquals("/api/v1/movies", server.takeRequest().path)
+    }
+
+    @Test fun `a cut is queued with its start, end and whether it replaces the original`() {
+        answer("""{"job_id":31}""", 202)
+        assertEquals(31, api.trim(5, 2.0, 7.5, replace = true))
+        val sent = server.takeRequest()
+        assertEquals("/api/v1/items/5/trim", sent.path)
+        val body = JSONObject(sent.body.readUtf8())
+        assertEquals(2.0, body.getDouble("start"))
+        assertEquals(7.5, body.getDouble("end"))
+        assertEquals(true, body.getBoolean("replace"))
+    }
+
     @Test fun `an old server is told apart from other errors, and a single item lists its people`() {
         answer("""{"detail":"Method Not Allowed"}""", 405)
         val e = assertFailsWith<DrolleryException> { api.bulk(listOf(1), "delete") }

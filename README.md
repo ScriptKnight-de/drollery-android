@@ -34,6 +34,15 @@ headphones. Videos pause when you leave.
 Press the pencil to add sounds, drag them into order, rename or delete a board; or add a sound from its own page. Boards
 are shared with the web app. This needs Drollery 0.28 or newer on the server.
 
+**Cutting.** A clip or sound has a Cut button: play it, take "start here" and "end here" or drag the two ends, play the cut, and
+make it a new item with the same title, tags and people (or let it replace the original). **Card image:** choose the picture an
+item shows in the library: a video frame, a square cut from it, or your own picture. **Albums and movies:** several audio files
+can be saved as one album or audiobook, a single video as a movie, parody or synchro, each with an online search of its details
+afterwards. All of this needs Drollery 0.30 or newer on the server.
+
+**Language.** Settings has a language choice: as the phone, English or Deutsch. The app changes at once. On Android 13 or newer
+the phone's own per-app language setting works too.
+
 **Sharing.** Every song of an album has its own share button: send the file itself, or make a link to just that song. The
 "Open links" panel on an item's page lists the links that still work, with how often they were opened, and revokes any of
 them (this needs Drollery 0.29.3 on the server).

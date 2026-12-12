@@ -36,11 +36,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import de.scriptknight.drollery.Accent
 import de.scriptknight.drollery.CardSize
+import de.scriptknight.drollery.Language
 import de.scriptknight.drollery.Mode
+import de.scriptknight.drollery.activity
 import de.scriptknight.drollery.R
 import de.scriptknight.drollery.Style
 import de.scriptknight.drollery.drollery
 
+private val LANGUAGES = listOf(Language.SYSTEM to R.string.language_system, Language.ENGLISH to R.string.language_english, Language.GERMAN to R.string.language_german)
 private val MODES = listOf(Mode.SYSTEM to R.string.mode_system, Mode.LIGHT to R.string.mode_light, Mode.DARK to R.string.mode_dark)
 private val STYLES = listOf(Style.PLAYFUL to R.string.style_playful, Style.PLAIN to R.string.style_plain, Style.PIXEL to R.string.style_pixel)
 private val SIZES = listOf(CardSize.SMALL to R.string.size_small, CardSize.MEDIUM to R.string.size_medium, CardSize.LARGE to R.string.size_large)
@@ -63,6 +66,12 @@ fun SettingsScreen(onBack: () -> Unit, onConnected: () -> Unit, onDisconnected: 
             navigation = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
         )
         Column(Modifier.verticalScroll(rememberScrollState()).imePadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            Panel(heading = stringResource(R.string.language)) {
+                Choice(stringResource(R.string.language_pick), LANGUAGES, Language.chosen(context)) {
+                    Language.choose(context, it)
+                    context.activity()?.recreate()                 // every text again, in the new language
+                }
+            }
             Panel(heading = stringResource(R.string.appearance)) {
                 Choice(stringResource(R.string.mode), MODES, look.mode) { store.look = look.copy(mode = it) }
                 Choice(stringResource(R.string.style), STYLES, look.style) { store.look = look.copy(style = it) }

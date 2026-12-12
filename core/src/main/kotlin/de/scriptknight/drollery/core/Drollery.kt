@@ -227,6 +227,57 @@ class Drollery(val base: String, private val key: String, client: OkHttpClient =
         return parsed(call(request("/api/v1/items/$id/shares").post(body.json()).build())) { JSONObject(it).getString("url") }
     }
 
+    /** The still the card image is cut from: a picture as it is, a video's frame at [t] seconds. Needs Drollery 0.30. */
+    fun frameUrl(id: Int, t: Double): String = "$base/api/v1/items/$id/frame?t=$t"
+
+    fun card(id: Int): CardState = parsed(newer(request("/api/v1/items/$id/card").build())) { cardState(JSONObject(it)) }
+
+    /** Cut the square at ([x], [y]) with side [s] from the still at [t] and make it the card image. */
+    fun setCard(id: Int, t: Double, x: Double, y: Double, s: Double): CardState =
+        parsed(newer(request("/api/v1/items/$id/card").put(JSONObject().put("t", t).put("x", x).put("y", y).put("s", s).json()).build())) { cardState(JSONObject(it)) }
+
+    /** Use a picture file as the card image (an album's cover). */
+    fun cardPicture(id: Int, name: String, content: RequestBody): CardState {
+        val form = MultipartBody.Builder().setType(MultipartBody.FORM).addFormDataPart("file", name, content).build()
+        return parsed(newer(request("/api/v1/items/$id/card/picture").post(form).build())) { cardState(JSONObject(it)) }
+    }
+
+    /** Back to the automatic card image. */
+    fun resetCard(id: Int): CardState = parsed(newer(request("/api/v1/items/$id/card").delete().build())) { cardState(JSONObject(it)) }
+
+    /** Make one album (or audiobook) of several audio files, with an optional cover. Needs Drollery 0.30. */
+    fun createAlbum(
+        files: List<Pair<String, RequestBody>>, cover: Pair<String, RequestBody>? = null, title: String = "", artist: String = "",
+        subtype: String = "album", description: String = "", tags: List<String> = emptyList(),
+    ): Uploaded {
+        val form = MultipartBody.Builder().setType(MultipartBody.FORM)
+        files.forEach { (name, body) -> form.addFormDataPart("files", name, body) }
+        cover?.let { (name, body) -> form.addFormDataPart("cover", name, body) }
+        form.addFormDataPart("title", title.trim()).addFormDataPart("artist", artist.trim()).addFormDataPart("subtype", subtype)
+            .addFormDataPart("description", description.trim()).addFormDataPart("tags", tags.joinToString(" "))
+        return parsed(newer(request("/api/v1/albums").post(form.build()).build())) { JSONObject(it).let { a -> Uploaded(a.getInt("id"), a.optBoolean("created")) } }
+    }
+
+    /** Add one video file as a movie (subtype movie, parody or synchro). */
+    fun createMovie(
+        name: String, content: RequestBody, title: String = "", originalTitle: String = "", subtype: String = "movie",
+        description: String = "", tags: List<String> = emptyList(),
+    ): Uploaded {
+        val form = MultipartBody.Builder().setType(MultipartBody.FORM).addFormDataPart("file", name, content)
+            .addFormDataPart("title", title.trim()).addFormDataPart("original_title", originalTitle.trim()).addFormDataPart("subtype", subtype)
+            .addFormDataPart("description", description.trim()).addFormDataPart("tags", tags.joinToString(" ")).build()
+        return parsed(newer(request("/api/v1/movies").post(form).build())) { JSONObject(it).let { a -> Uploaded(a.getInt("id"), a.optBoolean("created")) } }
+    }
+
+    /**
+     * Cut a clip or sound down to [start]..[end] seconds as a new item with the same title, tags and people; with [replace] the
+     * original is deleted when the cut is made. Runs in the background; returns the job's id. Needs Drollery 0.30.
+     */
+    fun trim(id: Int, start: Double, end: Double, replace: Boolean = false): Int {
+        val body = JSONObject().put("start", start).put("end", end).put("replace", replace)
+        return parsed(newer(request("/api/v1/items/$id/trim").post(body.json()).build())) { JSONObject(it).getInt("job_id") }
+    }
+
     /** The links made for an item, newest first (those that still work and those that no longer do). */
     fun shares(id: Int): List<ShareLink> = parsed(call(request("/api/v1/items/$id/shares").build())) { text ->
         val list = JSONObject(text).getJSONArray("shares")
@@ -274,7 +325,7 @@ class Drollery(val base: String, private val key: String, client: OkHttpClient =
     private fun newer(request: Request): String = try {
         call(request)
     } catch (e: DrolleryException) {
-        if (e.status == 405) throw DrolleryException(405, "This needs a newer Drollery server (0.29.2 or later)", e) else throw e
+        if (e.status == 405) throw DrolleryException(405, "This needs a newer Drollery server (0.30.0 or later)", e) else throw e
     }
 
     private fun call(request: Request): String = execute(request) { it.body?.string().orEmpty() }

@@ -29,6 +29,8 @@ import de.scriptknight.drollery.ui.wall
 
 /** Everything that goes into the library goes through here: shared from another app, or picked inside this one. */
 class ShareActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(Language.wrap(newBase))
+
     private val model: ClipModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {

@@ -29,6 +29,10 @@ Several audio files can be saved as one **album or audiobook** (artist and cover
 or synchro** (with its original title). Afterwards the app offers the online search of the details (MusicBrainz for albums,
 TMDB or IMDb for movies).
 
+| The + button | Pick from a page | Add the details |
+|---|---|---|
+| <img src="docs/add.jpg" width="240" alt="The ways to clip from inside the app"> | <img src="docs/share-page.jpg" width="240" alt="Pictures of a shared web page, two of them picked"> | <img src="docs/share-details.jpg" width="240" alt="Saving a text with title, tags, description and people"> |
+
 ### Browse and play
 
 Search and filter by type. GIFs move in the library, and sounds play with one tap on their card. Pictures, GIFs and videos
@@ -43,6 +47,10 @@ on your headset. It pauses for calls and when you unplug headphones. Videos paus
 to add sounds, drag them into order, rename or delete a board; or add a sound from its own page. Boards are shared with the
 web app.
 
+| An album | A sound | A soundboard |
+|---|---|---|
+| <img src="docs/album.jpg" width="240" alt="An album with its player and tracks"> | <img src="docs/sound.jpg" width="240" alt="The page of a sound with its big button"> | <img src="docs/soundboard.jpg" width="240" alt="A soundboard with six pads, one playing"> |
+
 ### Organise
 
 - **Tags** are typed as labels, with suggestions from your library. On an item's page, tap one of yours to take it off, or
@@ -54,6 +62,10 @@ web app.
 - **Tasks** on an item's page start tagging and describing, transcribing, or the online search of an album's or movie's
   details.
 
+| Several at once | Tags and people | A person |
+|---|---|---|
+| <img src="docs/select.jpg" width="240" alt="Three cards picked in the library"> | <img src="docs/tags.jpg" width="240" alt="Tags and people on the page of an item"> | <img src="docs/people.jpg" width="240" alt="The form of a person with picture"> |
+
 ### Cut, card image, share
 
 - **Cut** a clip or sound down to the part that matters: play it, take "start here" and "end here" or drag the two ends,
@@ -64,11 +76,19 @@ web app.
   share button. The "Open links" panel on an item's page lists the links that still work, with how often they were opened,
   and revokes any of them.
 
+| Cut | Card image | Open links |
+|---|---|---|
+| <img src="docs/cut.jpg" width="240" alt="Choosing the part of a sound to keep"> | <img src="docs/card-image.jpg" width="240" alt="Choosing the square an item shows in the library"> | <img src="docs/open-links.jpg" width="240" alt="The open links of an item"> |
+
 ### Make it yours
 
 Under *Settings*: the language (as the phone, English or Deutsch), light, dark or like the phone, the three styles of the web
 app (Playful, Plain, Pixel), ten highlight colors, and small, medium or large cards. The app icon follows the phone's light
 or dark theme and Android's themed icons. On Android 13 or newer the phone's own per-app language setting works too.
+
+| Settings | Pixel style | Plain, small cards |
+|---|---|---|
+| <img src="docs/settings.jpg" width="240" alt="Language and appearance settings"> | <img src="docs/pixel.jpg" width="240" alt="The library in the Pixel style"> | <img src="docs/plain.jpg" width="240" alt="The library in the Plain style with small cards"> |
 
 ## Which Drollery server it needs
 
@@ -119,6 +139,8 @@ then `./gradlew :app:assembleRelease`.
 
 Some tests talk to a real server and are skipped unless `DROLLERY_TEST_URL` and `DROLLERY_TEST_KEY` are set. Use a demo
 library: they add items and remove them again. The app tests also write pictures of the screens to `app/build/screens/`.
+The pictures in `docs/` are scaled-down copies of what `ScreensTest` and `DocsPicturesTest` write there. The second runs only
+with `DROLLERY_DOCS_PICTURES=1` as well, against a demo library with the titles it looks for.
 
 ## How it is built
 

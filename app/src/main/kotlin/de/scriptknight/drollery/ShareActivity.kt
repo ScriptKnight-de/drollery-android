@@ -57,6 +57,12 @@ class ShareActivity : ComponentActivity() {
         }
     }
 
+    /** Cancel, back, or anything else that closes the screen for good stops the upload. */
+    override fun onDestroy() {
+        if (isFinishing) model.cancel()
+        super.onDestroy()
+    }
+
     @androidx.compose.runtime.Composable
     private fun Message(text: String, button: String, onClick: () -> Unit) {
         Column(Modifier.fillMaxSize().wall()) {

@@ -1,5 +1,7 @@
 package de.scriptknight.drollery.ui
 
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -111,6 +113,7 @@ fun PeopleChooser(api: Drollery, chosen: List<Int>, known: List<Person>, onChang
     var found by remember { mutableStateOf(listOf<Person>()) }
     var made by remember { mutableStateOf(listOf<Person>()) }
     var problem by remember { mutableStateOf("") }
+    var creating by remember { mutableStateOf(false) }
     LaunchedEffect(query) {
         delay(200)
         runCatching { withContext(Dispatchers.IO) { api.people(query.trim(), 50) } }.onSuccess { found = it }.onFailure { problem = explain(it) }
@@ -126,13 +129,17 @@ fun PeopleChooser(api: Drollery, chosen: List<Int>, known: List<Person>, onChang
         }
         val typed = query.trim()
         if (typed.isNotEmpty() && shown.none { it.name.equals(typed, ignoreCase = true) }) {
-            TextButton(onClick = {
+            TextButton(enabled = !creating, onClick = {
+                if (creating) return@TextButton
+                creating = true
                 scope.launch {
                     runCatching { withContext(Dispatchers.IO) { api.createPerson(typed) } }
                         .onSuccess { made = made + it; onChange(chosen + it.id); query = "" }
                         .onFailure { problem = explain(it) }
+                    creating = false
                 }
             }) { Text(stringResource(R.string.create_person, typed)) }
+            if (creating) LinearProgressIndicator(Modifier.fillMaxWidth())
         }
         if (problem.isNotEmpty()) Text(problem, color = MaterialTheme.colorScheme.error)
     }
@@ -203,9 +210,11 @@ fun PeopleScreen(api: Drollery, onBack: () -> Unit) {
         Header(stringResource(R.string.people), navigation = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } })
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Panel(heading = stringResource(if (editing == null) R.string.new_person else R.string.edit_person)) {
+                Group(R.string.name_group)
                 OutlinedTextField(alias, { alias = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.alias)) }, singleLine = true)
                 OutlinedTextField(first, { first = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.first_name)) }, singleLine = true)
                 OutlinedTextField(last, { last = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.surname)) }, singleLine = true)
+                Group(R.string.details)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(birthday, { birthday = it }, Modifier.weight(1f), label = { Text(stringResource(R.string.birthday)) }, placeholder = { Text("YYYY-MM-DD") }, singleLine = true)
                     SecondaryButton(onClick = { picking = true }) { Text(stringResource(R.string.pick_date)) }
@@ -215,7 +224,7 @@ fun PeopleScreen(api: Drollery, onBack: () -> Unit) {
                     for ((value, label) in GENDERS) FilterChip(selected = gender == value, onClick = { gender = if (gender == value) "" else value }, label = { Text(stringResource(label)) })
                 }
                 OutlinedTextField(link, { link = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.social_link)) }, singleLine = true)
-                Text(stringResource(R.string.picture), style = MaterialTheme.typography.labelLarge)
+                Group(R.string.picture)
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     val shown: Any? = picture ?: current?.takeIf { !removePicture }?.let { api.absolute(it) }
                     if (shown != null) coil.compose.AsyncImage(shown, null, Modifier.size(64.dp).clip(androidx.compose.foundation.shape.CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
@@ -254,22 +263,36 @@ fun PeopleScreen(api: Drollery, onBack: () -> Unit) {
     }
 }
 
+/** The heading of one group of fields in a form. */
+@Composable
+private fun Group(title: Int) {
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    Text(stringResource(title), style = MaterialTheme.typography.titleSmall)
+}
+
 /** Ask the server to run an AI step on one item. */
 @Composable
 fun TaskButtons(api: Drollery, item: Item, onMessage: (String) -> Unit, onFailure: (Throwable) -> Unit, onLookup: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    fun start(step: String) = scope.launch {
-        runCatching { withContext(Dispatchers.IO) { api.process(item.id, step) } }
-            .onSuccess { onMessage(context.getString(if (it.isEmpty()) R.string.nothing_queued else R.string.queued)) }
-            .onFailure(onFailure)
+    var starting by remember { mutableStateOf(false) }
+    fun start(step: String) {
+        if (starting) return
+        starting = true
+        scope.launch {
+            runCatching { withContext(Dispatchers.IO) { api.process(item.id, step) } }
+                .onSuccess { onMessage(context.getString(if (it.isEmpty()) R.string.nothing_queued else R.string.queued)) }
+                .onFailure(onFailure)
+            starting = false
+        }
     }
     Panel(heading = stringResource(R.string.tasks)) {
         FlowRowButtons {
-            if (item.kind != "album" && item.kind != "movie") SecondaryButton(onClick = { start("describe") }) { Text(stringResource(R.string.task_describe)) }
-            if (item.kind in listOf("audio", "video", "album")) SecondaryButton(onClick = { start("transcribe") }) { Text(stringResource(R.string.task_transcribe)) }
+            if (item.kind != "album" && item.kind != "movie") SecondaryButton(enabled = !starting, onClick = { start("describe") }) { Text(stringResource(R.string.task_describe)) }
+            if (item.kind in listOf("audio", "video", "album")) SecondaryButton(enabled = !starting, onClick = { start("transcribe") }) { Text(stringResource(R.string.task_transcribe)) }
             if (item.kind == "album" || item.kind == "movie") SecondaryButton(onClick = onLookup) { Text(stringResource(R.string.task_lookup)) }
         }
+        if (starting) LinearProgressIndicator(Modifier.fillMaxWidth())
     }
 }
 
@@ -351,8 +374,6 @@ fun SelectionBar(model: LibraryModel, explain: (Throwable) -> String, modifier: 
     var pick by remember { mutableStateOf(Pick.NONE) }
     var tags by remember { mutableStateOf(listOf<String>()) }
     var people by remember { mutableStateOf(listOf<Int>()) }
-    var notice by remember { mutableStateOf("") }
-    var undo by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val api = model.api
     val n = model.selected.size
@@ -364,33 +385,21 @@ fun SelectionBar(model: LibraryModel, explain: (Throwable) -> String, modifier: 
         scope.launch {
             runCatching { withContext(Dispatchers.IO) { server.bulk(ids, action, tags, people, step) } }
                 .onSuccess {
-                    notice = context.getString(when (action) {
+                    val said = when (action) {
                         "delete" -> R.string.bulk_deleted
                         "ai" -> R.string.bulk_queued
                         else -> R.string.bulk_done
-                    }, it.done)
-                    if (it.done == 0) notice = context.getString(R.string.bulk_none)
-                    undo = it.undo
+                    }
+                    model.notice = Notice(if (it.done == 0) context.getString(R.string.bulk_none) else context.getString(said, it.done), it.undo)
                     pick = Pick.NONE; tags = emptyList(); people = emptyList()
                     model.clearSelection(); model.reload(); then()
                 }
-                .onFailure { notice = explain(it); undo = null; pick = Pick.NONE }
+                .onFailure { model.notice = Notice(explain(it)); pick = Pick.NONE }
             busy = false
         }
     }
 
     Column(modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (notice.isNotEmpty()) Panel {
-            Text(notice)
-            undo?.let { token ->
-                TextButton(onClick = {
-                    scope.launch {
-                        runCatching { withContext(Dispatchers.IO) { api?.undo(token) } }.onSuccess { notice = ""; model.reload() }.onFailure { notice = explain(it) }
-                        undo = null
-                    }
-                }) { Text(stringResource(R.string.undo)) }
-            }
-        }
         if (n > 0) Panel {
             FlowRowButtons {
                 SecondaryButton(onClick = { pick = Pick.TAGS }) { Text(stringResource(R.string.bulk_tags)) }
@@ -400,7 +409,6 @@ fun SelectionBar(model: LibraryModel, explain: (Throwable) -> String, modifier: 
             }
         }
     }
-    LaunchedEffect(notice, undo) { if (notice.isNotEmpty()) { delay(12_000); notice = ""; undo = null } }
 
     val close = { pick = Pick.NONE; tags = emptyList(); people = emptyList() }
     when (pick) {

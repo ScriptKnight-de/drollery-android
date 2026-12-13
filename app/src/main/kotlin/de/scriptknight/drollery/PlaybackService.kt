@@ -1,5 +1,7 @@
 package de.scriptknight.drollery
 
+import android.os.Build
+import android.os.Process
 import android.app.PendingIntent
 import android.content.Intent
 import androidx.annotation.OptIn
@@ -30,6 +32,16 @@ fun playable(items: List<MediaItem>, server: String, fromThisApp: Boolean): List
     return items.map { it.buildUpon().setUri(it.mediaId).build() }
 }
 
+/** The name Android before 9 gives a caller it cannot identify (MediaSessionManager.RemoteUserInfo.LEGACY_CONTROLLER). */
+private const val UNKNOWN_CALLER = "android.media.session.MediaController"
+
+/**
+ * Who may connect to the player, and so see what plays and control it: this app, what Android itself trusts with media
+ * (lock screen, headset, watch) and the media notification. Before Android 9 the system cannot always say who is calling.
+ */
+fun admitted(own: Boolean, trusted: Boolean, notification: Boolean, caller: String, sdk: Int): Boolean =
+    own || trusted || notification || (sdk < 28 && caller == UNKNOWN_CALLER)
+
 /**
  * Plays albums, audiobooks and sounds independently of any screen, so they go on when the app is left or the phone is
  * locked. Android shows the controls (notification, lock screen, headset buttons) from the media session.
@@ -56,6 +68,13 @@ class PlaybackService : MediaSessionService() {
             .setSessionActivity(open)
             .setBitmapLoader(CacheBitmapLoader(DataSourceBitmapLoader(MoreExecutors.listeningDecorator(pictures), data)))      // the cover, fetched with the key
             .setCallback(object : MediaSession.Callback {
+                override fun onConnect(mediaSession: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult =
+                    if (admitted(
+                            controller.uid == Process.myUid(), controller.isTrusted, mediaSession.isMediaNotificationController(controller),
+                            controller.packageName, Build.VERSION.SDK_INT,
+                        )
+                    ) super.onConnect(mediaSession, controller) else MediaSession.ConnectionResult.reject()
+
                 override fun onAddMediaItems(
                     mediaSession: MediaSession,
                     controller: MediaSession.ControllerInfo,

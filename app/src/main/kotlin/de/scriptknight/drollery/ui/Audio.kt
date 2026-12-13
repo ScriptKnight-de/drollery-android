@@ -1,5 +1,7 @@
 package de.scriptknight.drollery.ui
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.LocalTextStyle
 import de.scriptknight.drollery.fetchTrackForSharing
 import de.scriptknight.drollery.core.Track
 import kotlinx.coroutines.launch
@@ -226,13 +228,14 @@ fun AlbumTracks(api: Drollery, item: Item, onShared: () -> Unit = {}) {
                             remote.start(queue, index)
                         }
                     }
-                    .padding(horizontal = 8.dp, vertical = 14.dp),
+                    .heightIn(min = 56.dp).padding(horizontal = 8.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("${track.position}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(track.title, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                track.duration?.let { Text(clock(it), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                IconButton(onClick = { sharing = track }, Modifier.size(24.dp)) { Icon(painterResource(R.drawable.ic_share), stringResource(R.string.share_song, track.title)) }
+                track.duration?.let { Text(clock(it), color = MaterialTheme.colorScheme.onSurfaceVariant, style = LocalTextStyle.current.tabular()) }
+                IconButton(onClick = { sharing = track }) { Icon(painterResource(R.drawable.ic_share), stringResource(R.string.share_song, track.title)) }
             }
         }
     }

@@ -68,6 +68,9 @@ fun socialPost(address: String): String? {
 /** Whether Drollery's server is the one that finds the video behind this address, so the phone need not look into the page. */
 fun serverFindsMedia(address: String): Boolean = youtubeVideo(address) != null || socialPost(address) != null
 
+/** Whether [address] is an ordinary http or https page, safe to hand to a browser. Returns it tidied, else null. */
+fun webPage(address: String): String? = address.trim().toHttpUrlOrNull()?.toString()
+
 /** Tags the way Drollery writes them: no #, lower case, no repeats. Spaces, commas and line breaks separate them. */
 fun parseTags(text: String): List<String> =
     text.split(Regex("[\\s,;]+")).map { it.trimStart('#').lowercase().take(60) }.filter { it.isNotEmpty() }.distinct().take(50)

@@ -1,5 +1,19 @@
 package de.scriptknight.drollery.ui
 
+import de.scriptknight.drollery.core.Block
+import de.scriptknight.drollery.core.markdownBlocks
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
@@ -106,6 +120,12 @@ fun SettingsScreen(onBack: () -> Unit, onConnected: () -> Unit, onDisconnected: 
                     Text(stringResource(R.string.disconnect))
                 }
             }
+            Panel(heading = stringResource(R.string.about)) {
+                var shown by rememberSaveable { mutableStateOf(0) }         // 0 none, else the title of the text on screen
+                SecondaryButton(onClick = { shown = R.string.privacy }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.privacy)) }
+                SecondaryButton(onClick = { shown = R.string.licences }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.licences)) }
+                if (shown != 0) TextDialog(shown, if (shown == R.string.privacy) listOf(stringResource(R.string.privacy_file)) else LICENCES) { shown = 0 }
+            }
             // the last thing on the page: where to say thanks
             Panel(heading = stringResource(R.string.support)) {
                 Text(stringResource(R.string.support_text))
@@ -117,6 +137,43 @@ fun SettingsScreen(onBack: () -> Unit, onConnected: () -> Unit, onDisconnected: 
                     Text(stringResource(R.string.support_kofi))
                 }
             }
+        }
+    }
+}
+
+private val LICENCES = listOf("THIRD-PARTY.txt", "Apache-2.0.txt", "jsoup-MIT.txt", "Almendra-OFL.txt", "PixelifySans-OFL.txt")
+
+/** Texts that ship inside the app (copied there by the build, see build.gradle.kts). */
+@Composable
+private fun TextDialog(title: Int, files: List<String>, onClose: () -> Unit) {
+    val assets = LocalContext.current.assets
+    val text = remember(files) { files.joinToString("\n\n----------\n\n") { assets.open(it).bufferedReader().use { r -> r.readText() } } }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(stringResource(title)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (files.all { it.endsWith(".md") }) Markdown(text) else Text(text, style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.close)) } },
+    )
+}
+
+@Composable
+private fun Markdown(text: String) {
+    for (block in remember(text) { markdownBlocks(text) }) {
+        val words = buildAnnotatedString {
+            for (span in block.spans) if (span.bold) withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(span.text) } else append(span.text)
+        }
+        when (block.kind) {
+            Block.Kind.TITLE -> Text(words, style = MaterialTheme.typography.titleMedium)
+            Block.Kind.HEADING -> Text(words, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall)
+            Block.Kind.BULLET -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("•", style = MaterialTheme.typography.bodyMedium)
+                Text(words, style = MaterialTheme.typography.bodyMedium)
+            }
+            Block.Kind.PARAGRAPH -> Text(words, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

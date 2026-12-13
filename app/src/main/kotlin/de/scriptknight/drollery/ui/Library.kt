@@ -1,5 +1,9 @@
 package de.scriptknight.drollery.ui
 
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.text.style.LineBreak
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -88,6 +92,8 @@ import kotlinx.coroutines.withContext
 
 private const val PAGE = 60
 
+class Notice(val text: String, val undo: String? = null)
+
 class LibraryModel : ViewModel() {
     var query by mutableStateOf("")
         private set
@@ -102,6 +108,9 @@ class LibraryModel : ViewModel() {
     private var complete = false
     private var job: Job? = null
     var api: Drollery? = null
+
+    /** What the last action did, and the token that takes it back. Held here: the bar that started it may be gone. */
+    var notice by mutableStateOf<Notice?>(null)
 
     /** The cards picked for one action on all of them (a long press starts it). */
     var selected by mutableStateOf(setOf<Int>())
@@ -133,7 +142,7 @@ class LibraryModel : ViewModel() {
 
     fun forget() {
         job?.cancel()
-        items = emptyList(); query = ""; kind = ""; error = null; api = null; selected = emptySet()
+        items = emptyList(); query = ""; kind = ""; error = null; api = null; selected = emptySet(); notice = null
     }
 
     private suspend fun load(offset: Int) {
@@ -189,6 +198,16 @@ fun LibraryScreen(
     val pull = rememberPullToRefreshState()
     var menu by remember { mutableStateOf(false) }
     BackHandler(enabled = selecting) { model.clearSelection() }
+    val scope = rememberCoroutineScope()
+    fun undo(token: String) {
+        val server = model.api ?: return
+        model.notice = null
+        scope.launch {
+            runCatching { withContext(Dispatchers.IO) { server.undo(token) } }
+                .onSuccess { model.reload() }
+                .onFailure { model.notice = Notice(explain(it)) }
+        }
+    }
     if (pull.isRefreshing) LaunchedEffect(Unit) {            // pulled down at the top: load it all again
         model.reload()
         delay(300)
@@ -203,7 +222,7 @@ fun LibraryScreen(
             ) { TextButton(onClick = { model.selectAll() }) { Text(stringResource(R.string.select_all)) } }
             else Header("Drollery") {
                 Box {
-                    IconButton(onClick = { menu = true }) { Icon(painterResource(R.drawable.ic_boards), stringResource(R.string.more)) }
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.more)) }
                     DropdownMenu(menu, { menu = false }) {
                         DropdownMenuItem({ Text(stringResource(R.string.soundboards)) }, onClick = { menu = false; onBoards() })
                         DropdownMenuItem({ Text(stringResource(R.string.people)) }, onClick = { menu = false; onPeople() })
@@ -250,10 +269,8 @@ fun LibraryScreen(
                         }
                     }
                 } else if (model.items.isEmpty()) {
-                    item(span = { GridItemSpan(maxLineSpan) }) {
-                        if (model.loading) Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                        else Panel { Text(stringResource(R.string.empty)) }
-                    }
+                    if (model.loading) items(6) { Placeholder(Modifier.aspectRatio(0.8f)) }
+                    else item(span = { GridItemSpan(maxLineSpan) }) { Panel { Text(stringResource(R.string.empty)) } }
                 }
                 itemsIndexed(model.items, key = { _, item -> item.id }) { index, item ->
                     if (index >= model.items.size - 12) LaunchedEffect(model.items.size) { model.more() }
@@ -274,11 +291,21 @@ fun LibraryScreen(
             )
             }
         }
-        if (selecting) SelectionBar(model, explain, Modifier.align(Alignment.BottomCenter))
-        else FloatingActionButton(
+        if (!selecting) FloatingActionButton(
             onClick = onAdd, containerColor = palette.accent, contentColor = palette.onAccent,
             modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
         ) { Icon(Icons.Filled.Add, stringResource(R.string.add)) }
+        Column(Modifier.align(Alignment.BottomCenter)) {
+            model.notice?.let { notice ->
+                UndoBar(
+                    notice.text,
+                    onUndo = notice.undo?.let { token -> { undo(token) } },
+                    onGone = { model.notice = null },
+                    modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = if (selecting) 0.dp else 92.dp),
+                )
+            }
+            if (selecting) SelectionBar(model, explain)
+        }
     }
 }
 
@@ -324,7 +351,7 @@ private fun Tile(
             Box(Modifier.fillMaxWidth().height(2.dp).background(palette.ink))
             Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(stringResource(kindName(item.kind)), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = kindColor(item.kind, palette.dark))
-                Text(item.title, style = MaterialTheme.typography.bodyMedium)
+                Text(item.title, style = MaterialTheme.typography.bodyMedium.copy(lineBreak = LineBreak.Heading))
             }
         }
         if (playful) Tape(item.id, Modifier.align(Alignment.TopCenter).width(48.dp).rotate(-5f))

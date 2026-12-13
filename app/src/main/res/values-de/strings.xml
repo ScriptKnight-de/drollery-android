@@ -63,7 +63,9 @@
     <string name="open_browser">Im Browser öffnen</string>
     <string name="edit">Bearbeiten</string>
     <string name="delete">Löschen</string>
-    <string name="delete_ask">„%1$s“ löschen? Das lässt sich nicht rückgängig machen.</string>
+    <string name="delete_ask">„%1$s“ löschen?</string>
+    <string name="delete_ask_final">„%1$s“ löschen? Das lässt sich nicht rückgängig machen.</string>
+    <string name="err_board_changed">Dieses Soundboard wurde an anderer Stelle geändert, deshalb wurde deine letzte Änderung nicht gespeichert. So sieht es jetzt aus.</string>
     <string name="link_for">Wie lange soll der Link funktionieren?</string>
     <string name="one_hour">1 Stunde</string>
     <string name="one_day">1 Tag</string>
@@ -273,4 +275,13 @@
     <string name="support_text">Drollery ist frei und quelloffen. Wenn es dir Zeit spart, kannst du dich auf Ko-fi bedanken.</string>
     <string name="support_kofi">Auf Ko-fi unterstützen</string>
     <string name="server_downloads">Dein Server lädt das Video oder die Bilder dieses Beitrags selbst herunter, hier gibt es deshalb nichts auszuwählen.</string>
+    <string name="err_details">Gespeichert, aber die Angaben kamen nicht an (%1$s). Noch einmal auf Speichern tippen</string>
+    <string name="removed">%1$s entfernt</string>
+    <string name="item_deleted">„%1$s“ gelöscht</string>
+    <string name="loading">Wird geladen</string>
+    <string name="name_group">Name</string>
+    <string name="about">Über die App</string>
+    <string name="privacy">Datenschutz</string>
+    <string name="licences">Lizenzen</string>
+    <string name="privacy_file">PRIVACY.de.md</string>
 </resources>

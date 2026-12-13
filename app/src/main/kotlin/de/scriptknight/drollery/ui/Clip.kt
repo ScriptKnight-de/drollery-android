@@ -1,5 +1,9 @@
 package de.scriptknight.drollery.ui
 
+import de.scriptknight.drollery.core.DetailsNotSaved
+import de.scriptknight.drollery.core.DrolleryException
+import de.scriptknight.drollery.core.Stop
+import de.scriptknight.drollery.core.Uploaded
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import de.scriptknight.drollery.describeFile
@@ -132,6 +136,14 @@ class ClipModel : ViewModel() {
         private set
     private var asked = false
     private val sent = mutableSetOf<String>()        // what arrived, so "Save" again after a failure sends only the rest
+    private val owed = mutableMapOf<String, Int>()   // made by this screen, but the details did not arrive: the item's id
+    private var stop = Stop()
+
+    /** Call off what is being sent; what has arrived stays. Turning the phone does not come here. */
+    fun cancel() = stop.stop()
+
+    /** Some of several arrived; the message says how many and why the rest did not. */
+    private class Partly(message: String) : Exception(message)
 
     /** The most used tags and people, to tap instead of type. Not having them is no reason to bother anyone. */
     fun loadIdeas(api: Drollery) {
@@ -175,8 +187,10 @@ class ClipModel : ViewModel() {
 
     /** [context] is the application: it outlives the screen, as the upload does when the phone is turned. */
     fun save(context: DrolleryApp, draft: Draft) {
-        val api = context.api ?: return
         if (progress.isNotEmpty()) return
+        stop = Stop()
+        val stopping = stop
+        val api = context.api?.stoppable(stopping) ?: return
         error = ""
         progress = context.getString(R.string.saving)
         val details = Details(title.trim(), description.trim(), parseTags(tags), people.map { it.id })
@@ -189,7 +203,7 @@ class ClipModel : ViewModel() {
                             api.addLink(draft.url, details)
                             context.getString(R.string.done_queued)
                         } else {
-                            sendEach(context, chosen.map { it.url }, R.string.done_queued_some) { url ->
+                            sendEach(context, stopping, chosen.map { it.url }, R.string.done_queued_some) { url ->
                                 api.addLink(url, if (chosen.size == 1) details else details.copy(title = ""), foundOn = draft.url)
                             }
                             if (chosen.size == 1) context.getString(R.string.done_queued) else context.getString(R.string.done_queued_many, chosen.size)
@@ -200,52 +214,89 @@ class ClipModel : ViewModel() {
                                 title = details.title.ifEmpty { draft.text.replace(Regex("\\s+"), " ").take(80) },
                                 description = details.description.ifEmpty { draft.text.take(2000) },
                             )
-                            said(context, api.upload("text-clip.png", card, filled).created)
+                            said(context, once(api, "text", filled) { api.upload("text-clip.png", card, filled) }.created)
                         }
                         is Draft.Files -> {
                             val files = draft.fitting
                             if (saveAs in ALBUMS && files.isNotEmpty()) {
                                 progress = context.getString(R.string.saving)
-                                val made = api.createAlbum(
-                                    files.map { it.name to context.body(it) },
-                                    cover?.let { uri -> context.describeFile(uri).let { f -> f.name to context.body(f) } },
-                                    details.title, artist, saveAs, details.description, details.tags,
-                                )
-                                if (details.people.isNotEmpty() && made.created) api.update(made.id, people = details.people)
+                                val made = once(api, saveAs, details) {
+                                    api.createAlbum(
+                                        files.map { it.name to context.body(it) },
+                                        cover?.let { uri -> context.describeFile(uri).let { f -> f.name to context.body(f) } },
+                                        details.title, artist, saveAs, details.description, details.tags, details.people,
+                                    ).also { withPeople(api, it, details) }
+                                }
                                 if (lookupAfter && made.created) madeId = made.id
                                 said(context, made.created)
                             } else if (saveAs in MOVIES && files.size == 1) {
-                                val made = api.createMovie(files[0].name, context.body(files[0]), details.title, originalTitle, saveAs, details.description, details.tags)
-                                if (details.people.isNotEmpty() && made.created) api.update(made.id, people = details.people)
+                                val made = once(api, saveAs, details) {
+                                    api.createMovie(files[0].name, context.body(files[0]), details.title, originalTitle, saveAs, details.description, details.tags, details.people)
+                                        .also { withPeople(api, it, details) }
+                                }
                                 if (lookupAfter && made.created) madeId = made.id
                                 said(context, made.created)
                             } else if (files.size == 1) {
-                                said(context, api.upload(files[0].name, context.body(files[0]), details).created)
+                                said(context, once(api, files[0].uri.toString(), details) { api.upload(files[0].name, context.body(files[0]), details) }.created)
                             } else {
                                 val byAddress = files.associateBy { it.uri.toString() }
-                                sendEach(context, byAddress.keys.toList(), R.string.done_some) { key ->
+                                sendEach(context, stopping, byAddress.keys.toList(), R.string.done_some) { key ->
                                     val file = byAddress.getValue(key)
-                                    api.upload(file.name, context.body(file), details.copy(title = ""))       // one title cannot fit them all
+                                    val each = details.copy(title = "")                                       // one title cannot fit them all
+                                    once(api, key, each) { api.upload(file.name, context.body(file), each) }
                                 }
                             }
                         }
                     }
                 }
+            } catch (e: Partly) {
+                error = e.message.orEmpty()
             } catch (e: Exception) {
-                error = context.explain(e)
+                if (!stopping.stopped) error = why(context, e)
             } finally {
                 progress = ""
             }
         }
     }
 
+    private fun why(context: Context, e: Exception) =
+        if (e is DetailsNotSaved) context.getString(R.string.err_details, context.explain(e)) else context.explain(e)
+
+    /**
+     * Make something once. If it was made but its details did not arrive, saving again sends only the details: the server
+     * would take a second upload for a file it already has, and keep its old title.
+     */
+    private fun once(api: Drollery, key: String, details: Details, make: () -> Uploaded): Uploaded {
+        owed[key]?.let { id ->
+            api.describe(id, details)
+            owed.remove(key)
+            return Uploaded(id, true)
+        }
+        return try {
+            make()
+        } catch (e: DetailsNotSaved) {
+            owed[key] = e.id
+            throw e
+        }
+    }
+
+    /** A server that did not take the people with the album or movie gets them afterwards. */
+    private fun withPeople(api: Drollery, made: Uploaded, details: Details) {
+        if (details.people.isEmpty() || !made.created || made.described) return
+        try {
+            api.update(made.id, people = details.people)
+        } catch (e: DrolleryException) {
+            throw DetailsNotSaved(made.id, e)
+        }
+    }
+
     private fun said(context: Context, created: Boolean) = context.getString(if (created) R.string.done_saved else R.string.done_duplicate)
 
     /** Send several one after the other. One that fails does not stop the rest; [partly] says how many made it. */
-    private fun sendEach(context: Context, keys: List<String>, partly: Int, send: (String) -> Unit): String {
+    private fun sendEach(context: Context, stopping: Stop, keys: List<String>, partly: Int, send: (String) -> Unit): String {
         var failure: Exception? = null
         keys.forEachIndexed { n, key ->
-            if (key !in sent) {
+            if (key !in sent && !stopping.stopped) {
                 progress = context.getString(R.string.saving_n, n + 1, keys.size)
                 try {
                     send(key)
@@ -256,8 +307,11 @@ class ClipModel : ViewModel() {
             }
         }
         val arrived = keys.count { it in sent }
-        failure?.let { if (arrived == 0) throw it }
-        return if (failure == null) context.getString(R.string.done_saved) else context.getString(partly, arrived, keys.size)
+        failure?.let {
+            if (arrived == 0) throw it
+            throw Partly(context.getString(partly, arrived, keys.size) + ". " + why(context, it))
+        }
+        return context.getString(R.string.done_saved)
     }
 }
 
@@ -292,7 +346,7 @@ fun ClipScreen(draft: Draft, model: ClipModel, onClose: () -> Unit) {
                 Text(model.progress)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                SecondaryButton(onClick = onClose) { Text(stringResource(R.string.cancel)) }
+                SecondaryButton(onClick = { model.cancel(); onClose() }) { Text(stringResource(R.string.cancel)) }
                 PrimaryButton(onClick = { model.save(app, draft) }, enabled = model.progress.isEmpty() && !nothingFits, modifier = Modifier.weight(1f)) {
                     Text(
                         when {

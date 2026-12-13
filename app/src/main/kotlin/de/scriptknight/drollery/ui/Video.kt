@@ -144,7 +144,7 @@ fun VideoControls(player: Player, fullscreen: Boolean, onFullscreen: (() -> Unit
             enabled = length > 0,
             modifier = Modifier.weight(1f).semantics { contentDescription = label },
         )
-        Text("${clock(position / 1000.0)} / ${clock(length / 1000.0)}", Modifier.padding(start = 8.dp), color = tint, style = MaterialTheme.typography.labelMedium)
+        Text("${clock(position / 1000.0)} / ${clock(length / 1000.0)}", Modifier.padding(start = 8.dp), color = tint, style = MaterialTheme.typography.labelMedium.tabular())
         if (onFullscreen != null) {
             IconButton(onClick = onFullscreen) {
                 Icon(

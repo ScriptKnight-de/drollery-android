@@ -189,6 +189,7 @@ class DocsPicturesTest {
 
     @Test fun `cutting a sound`() = library {
         open("Sounds", "Sad trombone")
+        click("More")
         click("Cut")
         waitFor("Start here")
         picture("cut")
@@ -196,6 +197,7 @@ class DocsPicturesTest {
 
     @Test fun `choosing the card image`() = library {
         open("Images", "Best signal in the kingdom")
+        click("More")
         click("Card image")
         waitFor("Use my own picture")
         settle(20)

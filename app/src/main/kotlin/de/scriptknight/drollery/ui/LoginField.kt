@@ -53,6 +53,7 @@ fun LoginField(label: String, value: String, onChange: (String) -> Unit, hint: S
                         id = if (secret) R.id.login_password else R.id.login_username       // an id lets a manager find the field again
                         background = null
                         isSingleLine = true
+                        isSaveEnabled = !secret                  // the key is not written into the saved screen state
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
                         contentDescription = label
                         this.hint = placeholder

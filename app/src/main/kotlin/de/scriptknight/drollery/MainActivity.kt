@@ -1,5 +1,6 @@
 package de.scriptknight.drollery
 
+import de.scriptknight.drollery.ui.Notice
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -116,7 +117,11 @@ private fun Root() {
             onConnected = { screen = LIBRARY },
             onDisconnected = { library.forget(); connected = false },
         )
-        else -> DetailScreen(screen, api, onBack = { screen = LIBRARY }, onChanged = { library.reload() })
+        else -> DetailScreen(
+            screen, api, onBack = { screen = LIBRARY }, onChanged = { library.reload() },
+            known = library.items.firstOrNull { it.id == screen },
+            onDeleted = { title, undo -> if (undo != null) library.notice = Notice(context.getString(R.string.item_deleted, title), undo) },
+        )
     }
 
     if (adding) AddDialog(onDismiss = { adding = false }, onFiles = ::clipFiles, onText = { clip.launch(textIntent(context, it)) })

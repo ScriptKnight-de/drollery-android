@@ -1,5 +1,10 @@
 package de.scriptknight.drollery.ui
 
+import de.scriptknight.drollery.activity
+import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.runtime.remember
 import android.os.Build
 import android.view.View
 import android.view.autofill.AutofillManager
@@ -49,6 +54,11 @@ fun SetupScreen(onConnected: () -> Unit) {
     }
 }
 
+/** A key typed but not yet connected with. It outlives a rebuilt screen and, being a secret, is never written to saved state. */
+class KeyDraft : ViewModel() {
+    var typed by mutableStateOf<String?>(null)
+}
+
 /** Server address and key, checked against the server before they are kept. */
 @Composable
 fun ConnectForm(onConnected: () -> Unit) {
@@ -56,7 +66,12 @@ fun ConnectForm(onConnected: () -> Unit) {
     val scope = rememberCoroutineScope()
     val settings = context.drollery.settings
     var server by rememberSaveable { mutableStateOf(settings.server) }
-    var key by rememberSaveable { mutableStateOf(settings.key) }
+    val draft: KeyDraft = viewModel()
+    val key = draft.typed ?: settings.key
+    val activity = context.activity()
+    DisposableEffect(Unit) {
+        onDispose { if (activity?.isChangingConfigurations != true) draft.typed = null }      // left, not merely rebuilt
+    }
     var busy by rememberSaveable { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf("") }
 
@@ -85,6 +100,7 @@ fun ConnectForm(onConnected: () -> Unit) {
                     // tells the password manager that the sign-in worked, so it can offer to save it
                     if (Build.VERSION.SDK_INT >= 26) context.getSystemService(AutofillManager::class.java)?.commit()
                     context.drollery.connect(url, key.trim())
+                    draft.typed = null
                     onConnected()
                 }
                 .onFailure { error = context.explain(it) }
@@ -94,7 +110,7 @@ fun ConnectForm(onConnected: () -> Unit) {
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         LoginField(stringResource(R.string.server), server, { server = it }, View.AUTOFILL_HINT_USERNAME)
-        LoginField(stringResource(R.string.api_key), key, { key = it }, View.AUTOFILL_HINT_PASSWORD, secret = true)
+        LoginField(stringResource(R.string.api_key), key, { draft.typed = it }, View.AUTOFILL_HINT_PASSWORD, secret = true)
         if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
         PrimaryButton(onClick = ::connect, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.connect)) }
     }

@@ -71,7 +71,8 @@ data class Bulk(val done: Int, val gone: Int, val undo: String?)
 
 /** One online match for an album or movie: [ref] is what to send back to take it over. */
 data class Candidate(val ref: String, val title: String, val by: String, val year: String, val note: String)
-data class Uploaded(val id: Int, val created: Boolean)
+/** [described]: the server has taken the details that came with a new file, so they need not be sent again. */
+data class Uploaded(val id: Int, val created: Boolean, val described: Boolean = false)
 
 /** What someone typed to go with a clip. */
 data class Details(

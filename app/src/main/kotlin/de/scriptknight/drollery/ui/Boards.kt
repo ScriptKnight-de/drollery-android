@@ -1,5 +1,7 @@
 package de.scriptknight.drollery.ui
 
+import de.scriptknight.drollery.core.DrolleryException
+import androidx.compose.material3.LinearProgressIndicator
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -31,7 +33,6 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -83,6 +84,7 @@ fun BoardsScreen(api: Drollery, onBack: () -> Unit, onOpen: (Int) -> Unit) {
     var problem by remember { mutableStateOf("") }
     var name by rememberSaveable { mutableStateOf("") }
     var attempt by remember { mutableStateOf(0) }
+    var creating by remember { mutableStateOf(false) }
 
     LaunchedEffect(attempt) {
         problem = ""
@@ -105,7 +107,7 @@ fun BoardsScreen(api: Drollery, onBack: () -> Unit, onOpen: (Int) -> Unit) {
             }
             val found = boards
             if (found == null) {
-                if (problem.isEmpty()) CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
+                if (problem.isEmpty()) repeat(3) { Placeholder(Modifier.height(72.dp)) }
                 return@Column
             }
             if (found.isEmpty()) Panel { Text(stringResource(R.string.boards_none)) }
@@ -123,13 +125,17 @@ fun BoardsScreen(api: Drollery, onBack: () -> Unit, onOpen: (Int) -> Unit) {
             }
             Panel(heading = stringResource(R.string.new_board)) {
                 OutlinedTextField(name, { name = it.take(60) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.board_name)) }, singleLine = true)
-                PrimaryButton(enabled = name.isNotBlank(), modifier = Modifier.fillMaxWidth(), onClick = {
+                PrimaryButton(enabled = name.isNotBlank() && !creating, modifier = Modifier.fillMaxWidth(), onClick = {
+                    if (creating) return@PrimaryButton
+                    creating = true
                     scope.launch {
                         runCatching { withContext(Dispatchers.IO) { api.createBoard(name.trim()) } }
                             .onSuccess { name = ""; onOpen(it.id) }
                             .onFailure { problem = context.explain(it) }
+                        creating = false
                     }
                 }) { Text(stringResource(R.string.create)) }
+                if (creating) LinearProgressIndicator(Modifier.fillMaxWidth())
             }
         }
     }
@@ -150,22 +156,36 @@ fun BoardScreen(api: Drollery, id: Int, onBack: () -> Unit) {
     var sounds by remember(id) { mutableStateOf<List<Item>?>(null) }
     var editing by rememberSaveable(id) { mutableStateOf(false) }
     var problem by remember(id) { mutableStateOf("") }
-    var attempt by remember(id) { mutableStateOf(0) }
+    var removed by remember(id) { mutableStateOf<Pair<Item, Int>?>(null) }      // the sound just taken off, and where it was
     val saving = remember(id) { Mutex() }            // one change at a time reaches the server, in the order they were made
+    var confirmed by remember(id) { mutableStateOf(emptyList<Int>()) }        // what the server held when it last said
+    var failures by remember(id) { mutableStateOf(0) }                        // changes built on a failed one are dropped
 
-    LaunchedEffect(id, attempt) {
+    suspend fun load() {
         runCatching { withContext(Dispatchers.IO) { api.board(id) } }
-            .onSuccess { name = it.name; sounds = it.sounds; problem = "" }
+            .onSuccess { name = it.name; sounds = it.sounds; confirmed = it.sounds.map { s -> s.id } }
             .onFailure { problem = context.explain(it) }
     }
+    LaunchedEffect(id) { load() }
 
     /** Show the new order at once, then tell the server; if that fails, show what the server really holds. */
     fun keep(wanted: List<Item>) {
         sounds = wanted
+        problem = ""
+        val since = failures
         scope.launch {
             saving.withLock {
-                runCatching { withContext(Dispatchers.IO) { api.changeBoard(id, sounds = wanted.map { it.id }) } }
-                    .onFailure { problem = context.explain(it); attempt++ }
+                if (since != failures) return@withLock
+                val expected = confirmed
+                runCatching { withContext(Dispatchers.IO) { api.changeBoard(id, sounds = wanted.map { it.id }, expected = expected) } }
+                    .onSuccess { confirmed = it.sounds.map { s -> s.id } }
+                    .onFailure {
+                        val elsewhere = (it as? DrolleryException)?.status == 409
+                        problem = if (elsewhere) context.getString(R.string.err_board_changed) else context.explain(it)
+                        removed = null
+                        load()                  // before the next change gets its turn
+                        failures++              // and what was changed meanwhile was built on the old list
+                    }
             }
         }
     }
@@ -181,10 +201,24 @@ fun BoardScreen(api: Drollery, id: Int, onBack: () -> Unit) {
             },
         )
         if (problem.isNotEmpty()) Box(Modifier.padding(16.dp)) { Panel { Text(problem, color = MaterialTheme.colorScheme.error) } }
+        removed?.let { (sound, at) ->
+            UndoBar(
+                stringResource(R.string.removed, sound.title),
+                onUndo = {
+                    removed = null
+                    val now = sounds.orEmpty()
+                    if (now.none { it.id == sound.id }) keep(now.toMutableList().apply { add(at.coerceIn(0, size), sound) })
+                },
+                onGone = { removed = null },
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
         val found = sounds
         when {
-            found == null -> if (problem.isEmpty()) CircularProgressIndicator(Modifier.padding(32.dp).align(Alignment.CenterHorizontally))
-            editing -> EditBoard(api, id, name, found, ::keep, onRenamed = { name = it }, onDeleted = onBack, onProblem = { problem = it })
+            found == null -> if (problem.isEmpty()) Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                repeat(3) { Placeholder(Modifier.height(96.dp)) }
+            }
+            editing -> EditBoard(api, id, name, found, ::keep, onRemoved = { sound -> removed = sound to found.indexOf(sound) }, onRenamed = { name = it }, onDeleted = onBack, onProblem = { problem = it })
             found.isEmpty() -> Box(Modifier.padding(16.dp)) {
                 Panel {
                     Text(stringResource(R.string.board_empty))
@@ -239,6 +273,7 @@ private fun EditBoard(
     name: String,
     sounds: List<Item>,
     keep: (List<Item>) -> Unit,
+    onRemoved: (Item) -> Unit,
     onRenamed: (String) -> Unit,
     onDeleted: () -> Unit,
     onProblem: (String) -> Unit,
@@ -259,7 +294,7 @@ private fun EditBoard(
         if (sounds.isNotEmpty()) {
             Panel {
                 Text(stringResource(R.string.arrange_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Arrange(sounds, keep)
+                Arrange(sounds, keep, onRemoved)
             }
         }
         Panel(heading = stringResource(R.string.add_sounds)) {
@@ -306,7 +341,7 @@ private fun EditBoard(
 
 /** The sounds as a list to put in order: drag one by its handle, or step it up and down. */
 @Composable
-private fun Arrange(sounds: List<Item>, keep: (List<Item>) -> Unit) {
+private fun Arrange(sounds: List<Item>, keep: (List<Item>) -> Unit, onRemoved: (Item) -> Unit) {
     val rowPixels = with(LocalDensity.current) { ROW.toPx() }
     // what is on screen while a finger drags; the server hears about it when the finger lifts
     var order by remember(sounds) { mutableStateOf(sounds) }
@@ -354,7 +389,7 @@ private fun Arrange(sounds: List<Item>, keep: (List<Item>) -> Unit) {
                     IconButton(enabled = index < order.lastIndex, onClick = { keep(moved(order, index, index + 1)) }) {
                         Icon(Icons.Filled.KeyboardArrowDown, stringResource(R.string.down_named, item.title))
                     }
-                    IconButton(onClick = { keep(order - item) }) { Icon(Icons.Filled.Close, stringResource(R.string.remove_named, item.title)) }
+                    IconButton(onClick = { onRemoved(item); keep(order - item) }) { Icon(Icons.Filled.Close, stringResource(R.string.remove_named, item.title)) }
                 }
             }
         }
@@ -369,6 +404,7 @@ fun AddToBoard(api: Drollery, item: Item, onDone: () -> Unit) {
     var boards by remember { mutableStateOf<List<Board>?>(null) }
     var name by remember { mutableStateOf("") }
     var problem by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         runCatching { withContext(Dispatchers.IO) { api.boards() } }
@@ -377,16 +413,19 @@ fun AddToBoard(api: Drollery, item: Item, onDone: () -> Unit) {
     }
 
     fun put(boardId: Int?) {
+        if (busy) return
+        busy = true
+        problem = ""
         scope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
-                    val board = if (boardId == null) api.createBoard(name.trim()) else api.board(boardId)
-                    api.changeBoard(board.id, sounds = board.sounds.map { it.id } + item.id)
+                    api.addToBoard(boardId ?: api.createBoard(name.trim()).id, item.id)
                 }
             }.onSuccess {
                 Toast.makeText(context, context.getString(R.string.added_to, it.name), Toast.LENGTH_SHORT).show()
                 onDone()
             }.onFailure { problem = context.explain(it) }
+            busy = false
         }
     }
 
@@ -397,9 +436,10 @@ fun AddToBoard(api: Drollery, item: Item, onDone: () -> Unit) {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (problem.isNotEmpty()) Text(problem, color = MaterialTheme.colorScheme.error)
                 val found = boards ?: return@Column
-                for (board in found) SecondaryButton(onClick = { put(board.id) }, modifier = Modifier.fillMaxWidth()) { Text(board.name) }
+                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                for (board in found) SecondaryButton(onClick = { put(board.id) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(board.name) }
                 OutlinedTextField(name, { name = it.take(60) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.new_board)) }, singleLine = true)
-                PrimaryButton(onClick = { put(null) }, enabled = name.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.create)) }
+                PrimaryButton(onClick = { put(null) }, enabled = name.isNotBlank() && !busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.create)) }
             }
         },
         confirmButton = { TextButton(onClick = onDone) { Text(stringResource(R.string.cancel)) } },

@@ -1,0 +1,18 @@
+Drollery for Android is MIT licensed. It ships with this software and these fonts, under their own licences:
+
+Apache License 2.0 (text below)
+  AndroidX, Jetpack Compose and Media3 (The Android Open Source Project)
+  Kotlin and kotlinx.coroutines (JetBrains)
+  OkHttp and Okio (Square)
+  Coil (Coil Contributors)
+  Guava, Accompanist (Google)
+  JSpecify (The JSpecify Authors)
+
+MIT License (text below)
+  jsoup (Jonathan Hedley)
+
+Mozilla Public License 2.0, https://mozilla.org/MPL/2.0/
+  The Public Suffix List inside OkHttp, https://publicsuffix.org/
+
+SIL Open Font License 1.1 (texts below)
+  Almendra, Pixelify Sans

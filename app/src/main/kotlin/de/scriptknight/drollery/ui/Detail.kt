@@ -1,5 +1,14 @@
 package de.scriptknight.drollery.ui
 
+import de.scriptknight.drollery.core.canUndoDelete
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import de.scriptknight.drollery.core.webPage
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import android.text.format.Formatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -65,10 +74,19 @@ private enum class Ask { NONE, LINK, EDIT, DELETE, BOARD, PEOPLE, LOOKUP, CARD, 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun DetailScreen(id: Int, api: Drollery, onBack: () -> Unit, onChanged: () -> Unit) {
+fun DetailScreen(
+    id: Int, api: Drollery, onBack: () -> Unit, onChanged: () -> Unit,
+    known: Item? = null, onDeleted: (title: String, undo: String?) -> Unit = { _, _ -> },
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var item by remember(id) { mutableStateOf<Item?>(null) }
+    // what the library already knows shows at once; actions wait for the whole item, which alone lists the people
+    var item by remember(id) { mutableStateOf(known) }
+    var whole by remember(id) { mutableStateOf(false) }
+    var undoable by remember(id) { mutableStateOf(false) }        // until the server says so, deleting counts as for good
+    var removedTag by remember(id) { mutableStateOf<String?>(null) }
+    var menu by remember(id) { mutableStateOf(false) }
+    val saving = remember(id) { Mutex() }                        // tag changes reach the server in the order they were made
     var error by remember(id) { mutableStateOf("") }
     var busy by remember(id) { mutableStateOf("") }
     var ask by remember(id) { mutableStateOf(Ask.NONE) }
@@ -88,7 +106,26 @@ fun DetailScreen(id: Int, api: Drollery, onBack: () -> Unit, onChanged: () -> Un
         }
     }
 
-    LaunchedEffect(id) { work(" ", { api.item(id) }) { item = it } }
+    LaunchedEffect(id) { work(" ", { api.item(id) }) { item = it; whole = true } }
+    LaunchedEffect(id) {
+        undoable = runCatching { withContext(Dispatchers.IO) { canUndoDelete(api.me().version) } }.getOrDefault(false)
+    }
+
+    /** Show the new tags at once, then tell the server; if that fails, show what the server really holds. */
+    fun retag(tags: List<String>) {
+        item = item?.copy(tags = tags) ?: return
+        error = ""
+        scope.launch {
+            saving.withLock {
+                runCatching { withContext(Dispatchers.IO) { api.update(id, tags = tags) } }
+                    .onSuccess { if (item?.tags == tags) item = it; onChanged() }
+                    .onFailure { e ->
+                        error = context.explain(e)
+                        runCatching { withContext(Dispatchers.IO) { api.item(id) } }.onSuccess { item = it }
+                    }
+            }
+        }
+    }
 
     val video = item?.takeIf { it.kind == "video" || it.kind == "movie" }?.url?.let { rememberVideoPlayer(api, api.absolute(it)) }
 
@@ -110,6 +147,7 @@ fun DetailScreen(id: Int, api: Drollery, onBack: () -> Unit, onChanged: () -> Un
         }
     }
 
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().wall()) {
         // the header names the kind only: the title is below, where there is room for all of it
         Header(
@@ -140,6 +178,8 @@ fun DetailScreen(id: Int, api: Drollery, onBack: () -> Unit, onChanged: () -> Un
             if (it.kind == "album") Panel { AlbumTracks(api, it, onShared = { sharesChanged++ }) }
 
             if (busy.isNotBlank()) Panel { Text(busy) }
+            if (!whole) return@Column
+            // sharing is what is done most; the rest waits in the menu
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (it.url != null) {
                     PrimaryButton(enabled = busy.isEmpty(), onClick = {
@@ -147,28 +187,38 @@ fun DetailScreen(id: Int, api: Drollery, onBack: () -> Unit, onChanged: () -> Un
                             context.startActivity(Intent.createChooser(send, null))
                         }
                     }) { Text(stringResource(R.string.send_file)) }
+                    SecondaryButton(enabled = busy.isEmpty(), onClick = { ask = Ask.LINK }) { Text(stringResource(R.string.share_link)) }
+                } else {
+                    PrimaryButton(enabled = busy.isEmpty(), onClick = { ask = Ask.LINK }) { Text(stringResource(R.string.share_link)) }
                 }
-                PrimaryButton(enabled = busy.isEmpty(), onClick = { ask = Ask.LINK }) { Text(stringResource(R.string.share_link)) }
-                if (it.kind == "audio") SecondaryButton(onClick = { ask = Ask.BOARD }) { Text(stringResource(R.string.add_to_board)) }
-                SecondaryButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(api.itemPage(it.id)))) }) { Text(stringResource(R.string.open_browser)) }
-                if (it.kind == "video" || it.kind == "audio") SecondaryButton(onClick = { ask = Ask.CUT }) { Text(stringResource(R.string.cut)) }
-                if (it.kind != "audio") SecondaryButton(onClick = { ask = Ask.CARD }) { Text(stringResource(R.string.card_image)) }
-                SecondaryButton(onClick = { ask = Ask.EDIT }) { Text(stringResource(R.string.edit)) }
-                SecondaryButton(onClick = { ask = Ask.DELETE }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
+                Box {
+                    SecondaryButton(onClick = { menu = true }) { Text(stringResource(R.string.more)) }
+                    DropdownMenu(menu, { menu = false }) {
+                        @Composable
+                        fun entry(label: Int, color: Color = Color.Unspecified, enabled: Boolean = true, run: () -> Unit) =
+                            DropdownMenuItem({ Text(stringResource(label), color = color) }, onClick = { menu = false; run() }, enabled = enabled)
+                        entry(R.string.edit) { ask = Ask.EDIT }
+                        if (it.kind == "audio") entry(R.string.add_to_board) { ask = Ask.BOARD }
+                        if (it.kind == "video" || it.kind == "audio") entry(R.string.cut) { ask = Ask.CUT }
+                        if (it.kind != "audio") entry(R.string.card_image) { ask = Ask.CARD }
+                        entry(R.string.open_browser) { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(api.itemPage(it.id)))) }
+                        entry(R.string.delete, MaterialTheme.colorScheme.error, enabled = busy.isEmpty()) { ask = Ask.DELETE }
+                    }
+                }
             }
 
             Panel {
                 // tap a tag of yours to take it off; tap one of the AI's to keep it as your own
-                Tags(stringResource(R.string.your_tags), it.tags, mine = true) { tag -> work(" ", { api.update(it.id, tags = it.tags - tag) }) { updated -> item = updated; onChanged() } }
+                Tags(stringResource(R.string.your_tags), it.tags, mine = true) { tag -> removedTag = tag; retag(it.tags - tag) }
                 if (it.aiTags.isNotEmpty()) Tags(stringResource(R.string.ai_tags), it.aiTags.filter { t -> t !in it.tags }, mine = false) { tag ->
-                    work(" ", { api.update(it.id, tags = (it.tags + tag).distinct()) }) { updated -> item = updated; onChanged() }
+                    retag((it.tags + tag).distinct())
                 }
                 var adding by remember(it.id) { mutableStateOf(false) }
                 if (adding) {
                     var more by remember { mutableStateOf(listOf<String>()) }
                     TagField(more, { more = it }, api)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PrimaryButton(enabled = more.isNotEmpty(), onClick = { adding = false; work(" ", { api.update(it.id, tags = (it.tags + more).distinct()) }) { updated -> item = updated; onChanged() } }) { Text(stringResource(R.string.save)) }
+                        PrimaryButton(enabled = more.isNotEmpty(), onClick = { adding = false; retag((it.tags + more).distinct()) }) { Text(stringResource(R.string.save)) }
                         SecondaryButton(onClick = { adding = false }) { Text(stringResource(R.string.cancel)) }
                     }
                 } else SecondaryButton(onClick = { adding = true }) { Text(stringResource(R.string.add_tag)) }
@@ -182,6 +232,15 @@ fun DetailScreen(id: Int, api: Drollery, onBack: () -> Unit, onChanged: () -> Un
             Facts(it)
             if (it.transcript.isNotBlank()) Transcript(it.transcript)
         }
+    }
+    removedTag?.let { tag ->
+        UndoBar(
+            stringResource(R.string.removed, "#$tag"),
+            onUndo = { removedTag = null; item?.let { retag((it.tags + tag).distinct()) } },
+            onGone = { removedTag = null },
+            modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp),
+        )
+    }
     }
 
     val current = item ?: return
@@ -256,9 +315,9 @@ fun DetailScreen(id: Int, api: Drollery, onBack: () -> Unit, onChanged: () -> Un
         }
         Ask.DELETE -> AlertDialog(
             onDismissRequest = { ask = Ask.NONE },
-            text = { Text(stringResource(R.string.delete_ask, current.title)) },
+            text = { Text(stringResource(if (undoable) R.string.delete_ask else R.string.delete_ask_final, current.title)) },
             confirmButton = {
-                TextButton(onClick = { ask = Ask.NONE; work(" ", { api.delete(current.id) }) { onChanged(); onBack() } }) {
+                TextButton(onClick = { ask = Ask.NONE; work(" ", { api.deleteUndoably(current.id) }) { undo -> onDeleted(current.title, undo); onChanged(); onBack() } }) {
                     Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
                 }
             },
@@ -274,10 +333,10 @@ private fun Tags(heading: String, tags: List<String>, mine: Boolean, onTap: (Str
     val palette = LocalPalette.current
     Text(heading, style = MaterialTheme.typography.titleMedium)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (tag in tags) {
+        for (tag in tags) Box(Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).clickable { onTap(tag) }, contentAlignment = Alignment.Center) {
             Text(
                 "#$tag",
-                Modifier.clip(stickerShape()).clickable { onTap(tag) }
+                Modifier.clip(stickerShape())
                     .background(if (mine) palette.accent else Color.Transparent)
                     .border(1.5.dp, if (mine) palette.ink else MaterialTheme.colorScheme.outline, stickerShape())
                     .padding(horizontal = 12.dp, vertical = 6.dp),
@@ -308,10 +367,12 @@ private fun Facts(item: Item) {
             }
         }
         if (item.sourceUrl.isNotBlank()) {
+            val page = webPage(item.sourceUrl)                  // only http and https are opened; anything else is just text
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Text(stringResource(R.string.source), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(
-                item.sourceUrl, Modifier.clickable { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.sourceUrl))) } },
+            if (page == null) Text(item.sourceUrl)
+            else Text(
+                item.sourceUrl, Modifier.clickable { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page))) } },
                 color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline,
             )
         }

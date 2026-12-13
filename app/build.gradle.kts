@@ -44,10 +44,25 @@ android {
     kotlinOptions { jvmTarget = "17" }
 
     testOptions { unitTests { isIncludeAndroidResources = true } }
+
+    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/legal"))
 }
+
+// The privacy text and the licences of what is shipped go into the app, from the same files the repository shows.
+val legal = tasks.register<Sync>("legalAssets") {
+    from(rootProject.file("PRIVACY.md"))
+    from(rootProject.file("PRIVACY.de.md"))
+    from(rootProject.file("licenses"))
+    into(layout.buildDirectory.dir("generated/legal"))
+}
+tasks.named("preBuild") { dependsOn(legal) }
 
 dependencies {
     implementation(project(":core"))
+    constraints {
+        // media3 brings an older Guava along that has an advisory (GHSA-xxph-c9ww-hj94)
+        implementation("com.google.guava:guava:33.7.2-android") { because("GHSA-xxph-c9ww-hj94") }
+    }
     val compose = platform("androidx.compose:compose-bom:2024.06.00")
     implementation(compose)
     implementation("androidx.compose.ui:ui")

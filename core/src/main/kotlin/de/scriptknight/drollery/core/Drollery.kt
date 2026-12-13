@@ -1,5 +1,6 @@
 package de.scriptknight.drollery.core
 
+import okhttp3.Call
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
@@ -14,10 +15,43 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /** [status] is the HTTP status, or 0 when the server could not be reached. */
-class DrolleryException(val status: Int, message: String, cause: Throwable? = null) : IOException(message, cause)
+open class DrolleryException(val status: Int, message: String, cause: Throwable? = null) : IOException(message, cause)
+
+/** The file arrived as item [id], but its title, tags or people did not. Sending it again would not add them: [Drollery.describe] does. */
+class DetailsNotSaved(val id: Int, cause: DrolleryException) : DrolleryException(cause.status, cause.message.orEmpty(), cause)
+
+/** Whether a server of this [version] can bring a deleted item back (from 0.29). Unknown versions are taken to be old. */
+fun canUndoDelete(version: String): Boolean {
+    val (major, minor) = (version.split(".").map { it.toIntOrNull() } + listOf(null, null))
+    return major != null && minor != null && (major > 0 || minor >= 29)
+}
+
+/** Ends what a [Drollery.stoppable] connection is doing: the call under way, and every call after it. */
+class Stop {
+    private var call: Call? = null
+
+    @Volatile
+    var stopped = false
+        private set
+
+    @Synchronized
+    fun stop() {
+        stopped = true
+        call?.cancel()
+    }
+
+    @Synchronized
+    internal fun watch(next: Call) {
+        call = next
+        if (stopped) next.cancel()
+    }
+}
 
 /** The part of Drollery's HTTP API the app uses (docs/api.md in the Drollery project). All calls block. */
-class Drollery(val base: String, private val key: String, client: OkHttpClient = OkHttpClient()) {
+class Drollery(val base: String, private val key: String, client: OkHttpClient = OkHttpClient(), private val stop: Stop? = null) {
+
+    /** The same connection for one job that can be called off, without touching what else is loading or playing. */
+    fun stoppable(stop: Stop) = Drollery(base, key, http, stop)
 
     /** For loading pictures and media too: adds the key, but only to requests that go to this server. */
     val http: OkHttpClient = client.newBuilder()
@@ -74,12 +108,31 @@ class Drollery(val base: String, private val key: String, client: OkHttpClient =
     fun createBoard(name: String): BoardSounds =
         parsed(call(request("/api/v1/boards").post(JSONObject().put("name", name).json()).build())) { boardSounds(JSONObject(it)) }
 
-    /** Rename a soundboard, and/or say exactly which sounds are on it, in order. */
-    fun changeBoard(id: Int, name: String? = null, sounds: List<Int>? = null): BoardSounds {
+    /**
+     * Rename a soundboard, and/or say exactly which sounds are on it, in order. With [expected] (what the board held when
+     * the change was made) a newer server changes nothing and answers 409 if it holds something else by now.
+     */
+    fun changeBoard(id: Int, name: String? = null, sounds: List<Int>? = null, expected: List<Int>? = null): BoardSounds {
         val body = JSONObject()
         name?.let { body.put("name", it) }
         sounds?.let { body.put("sounds", JSONArray(it)) }
+        expected?.let { body.put("expected", JSONArray(it)) }
         return parsed(call(request("/api/v1/boards/$id").patch(body.json()).build())) { boardSounds(JSONObject(it)) }
+    }
+
+    /** Put a sound at the end of a soundboard without undoing what somebody else changes on it at the same moment. */
+    fun addToBoard(id: Int, item: Int): BoardSounds {
+        var tries = 0
+        while (true) {
+            val board = board(id)
+            val on = board.sounds.map { it.id }
+            if (item in on) return board
+            try {
+                return changeBoard(id, sounds = on + item, expected = on)
+            } catch (e: DrolleryException) {
+                if (e.status != 409 || ++tries == 3) throw e         // changed in between: look again
+            }
+        }
     }
 
     fun deleteBoard(id: Int) {
@@ -113,24 +166,55 @@ class Drollery(val base: String, private val key: String, client: OkHttpClient =
     /**
      * Upload one file with its details. A file the library already has is not stored twice: it keeps its title and
      * description and gains the tags.
+     *
+     * The details travel with the file, so that they are not lost when the answer is. A server that does not take them that
+     * way (it does not say "described") gets them in a second call.
      */
     fun upload(name: String, content: RequestBody, details: Details = Details()): Uploaded {
-        val form = MultipartBody.Builder().setType(MultipartBody.FORM).addFormDataPart("file", name, content).build()
-        val done = parsed(call(request("/api/v1/items").post(form).build())) { JSONObject(it).let { a -> Uploaded(a.getInt("id"), a.optBoolean("created")) } }
+        val form = MultipartBody.Builder().setType(MultipartBody.FORM).addFormDataPart("file", name, content)
+        fun add(field: String, value: String) {
+            if (value.isNotEmpty()) form.addFormDataPart(field, value)
+        }
+        add("title", details.title.trim())
+        add("description", details.description.trim())
+        add("tags", details.tags.joinToString(" "))
+        add("people", details.people.joinToString(","))
+        val done = parsed(call(request("/api/v1/items").post(form.build()).build()), ::uploaded)
         if (done.created) {
-            if (details != Details()) {
-                update(
-                    done.id,
-                    title = details.title.trim().ifEmpty { null },
-                    description = details.description.trim().ifEmpty { null },
-                    tags = details.tags.ifEmpty { null },
-                    people = details.people.ifEmpty { null },
-                )
+            if (details != Details() && !done.described) {
+                try {
+                    describe(done.id, details)
+                } catch (e: DrolleryException) {
+                    throw DetailsNotSaved(done.id, e)
+                }
             }
         } else if (details.tags.isNotEmpty()) {
             update(done.id, tags = (item(done.id).tags + details.tags).distinct())
         }
         return done
+    }
+
+    /** Give an item what was typed for it; an empty field is left as it is. */
+    fun describe(id: Int, details: Details) {
+        update(
+            id,
+            title = details.title.trim().ifEmpty { null },
+            description = details.description.trim().ifEmpty { null },
+            tags = details.tags.ifEmpty { null },
+            people = details.people.ifEmpty { null },
+        )
+    }
+
+    private fun uploaded(answer: String): Uploaded =
+        JSONObject(answer).let { Uploaded(it.getInt("id"), it.optBoolean("created"), it.optBoolean("described")) }
+
+    /** Delete one item. Returns what [undo] takes to bring it back, or null on a server that cannot (before 0.29). */
+    fun deleteUndoably(id: Int): String? = try {
+        bulk(listOf(id), "delete").undo
+    } catch (e: DrolleryException) {
+        if (e.status != 404 && e.status != 405) throw e
+        delete(id)
+        null
     }
 
     fun tags(query: String = "", limit: Int = 12): List<String> {
@@ -248,25 +332,27 @@ class Drollery(val base: String, private val key: String, client: OkHttpClient =
     /** Make one album (or audiobook) of several audio files, with an optional cover. Needs Drollery 0.30. */
     fun createAlbum(
         files: List<Pair<String, RequestBody>>, cover: Pair<String, RequestBody>? = null, title: String = "", artist: String = "",
-        subtype: String = "album", description: String = "", tags: List<String> = emptyList(),
+        subtype: String = "album", description: String = "", tags: List<String> = emptyList(), people: List<Int> = emptyList(),
     ): Uploaded {
         val form = MultipartBody.Builder().setType(MultipartBody.FORM)
         files.forEach { (name, body) -> form.addFormDataPart("files", name, body) }
         cover?.let { (name, body) -> form.addFormDataPart("cover", name, body) }
         form.addFormDataPart("title", title.trim()).addFormDataPart("artist", artist.trim()).addFormDataPart("subtype", subtype)
             .addFormDataPart("description", description.trim()).addFormDataPart("tags", tags.joinToString(" "))
-        return parsed(newer(request("/api/v1/albums").post(form.build()).build())) { JSONObject(it).let { a -> Uploaded(a.getInt("id"), a.optBoolean("created")) } }
+        if (people.isNotEmpty()) form.addFormDataPart("people", people.joinToString(","))
+        return parsed(newer(request("/api/v1/albums").post(form.build()).build()), ::uploaded)
     }
 
     /** Add one video file as a movie (subtype movie, parody or synchro). */
     fun createMovie(
         name: String, content: RequestBody, title: String = "", originalTitle: String = "", subtype: String = "movie",
-        description: String = "", tags: List<String> = emptyList(),
+        description: String = "", tags: List<String> = emptyList(), people: List<Int> = emptyList(),
     ): Uploaded {
         val form = MultipartBody.Builder().setType(MultipartBody.FORM).addFormDataPart("file", name, content)
             .addFormDataPart("title", title.trim()).addFormDataPart("original_title", originalTitle.trim()).addFormDataPart("subtype", subtype)
-            .addFormDataPart("description", description.trim()).addFormDataPart("tags", tags.joinToString(" ")).build()
-        return parsed(newer(request("/api/v1/movies").post(form).build())) { JSONObject(it).let { a -> Uploaded(a.getInt("id"), a.optBoolean("created")) } }
+            .addFormDataPart("description", description.trim()).addFormDataPart("tags", tags.joinToString(" "))
+        if (people.isNotEmpty()) form.addFormDataPart("people", people.joinToString(","))
+        return parsed(newer(request("/api/v1/movies").post(form.build()).build()), ::uploaded)
     }
 
     /**
@@ -332,7 +418,7 @@ class Drollery(val base: String, private val key: String, client: OkHttpClient =
 
     private fun <T> execute(request: Request, read: (okhttp3.Response) -> T): T {
         try {
-            http.newCall(request).execute().use { response ->
+            http.newCall(request).also { stop?.watch(it) }.execute().use { response ->
                 if (!response.isSuccessful) {
                     val detail = runCatching { JSONObject(response.body?.string().orEmpty()).optString("detail") }.getOrDefault("")
                     throw DrolleryException(response.code, detail.ifEmpty { "HTTP ${response.code}" })

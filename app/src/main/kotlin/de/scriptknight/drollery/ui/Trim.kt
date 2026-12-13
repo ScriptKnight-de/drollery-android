@@ -1,5 +1,6 @@
 package de.scriptknight.drollery.ui
 
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -106,6 +107,7 @@ fun TrimEditor(api: Drollery, item: Item, onClose: (queued: Boolean) -> Unit, ex
                     Text(
                         stringResource(R.string.cut_range, tenths(start), tenths(end), tenths(end - start)),
                         color = if (ok) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
+                        style = LocalTextStyle.current.tabular(),
                     )
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

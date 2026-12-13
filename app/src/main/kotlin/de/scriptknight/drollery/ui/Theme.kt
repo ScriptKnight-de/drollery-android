@@ -1,5 +1,6 @@
 package de.scriptknight.drollery.ui
 
+import androidx.compose.ui.text.style.LineBreak
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.LocalContentColor
@@ -103,7 +104,7 @@ fun DrolleryTheme(content: @Composable () -> Unit) {
         Style.PLAIN -> FontFamily.Default
     }
     val base = Typography()
-    fun TextStyle.heading() = copy(fontFamily = display, fontWeight = if (look.style == Style.PIXEL) FontWeight.Normal else FontWeight.Bold)
+    fun TextStyle.heading() = copy(fontFamily = display, fontWeight = if (look.style == Style.PIXEL) FontWeight.Normal else FontWeight.Bold, lineBreak = LineBreak.Heading)
     fun TextStyle.body() = if (look.style == Style.PIXEL) copy(fontFamily = Pixelify) else this
     val type = Typography(
         headlineMedium = base.headlineMedium.heading(), headlineSmall = base.headlineSmall.heading(),
@@ -135,6 +136,9 @@ fun DrolleryTheme(content: @Composable () -> Unit) {
         CompositionLocalProvider(LocalPalette provides palette, LocalContentColor provides text, content = content)
     }
 }
+
+/** Digits of one width, so a running time does not jitter. */
+fun TextStyle.tabular(): TextStyle = copy(fontFeatureSettings = "tnum")
 
 fun headerColor(p: Palette): Color = if (p.style == Style.PLAIN) p.panel else p.accent.copy(alpha = 0.16f).compositeOver(p.panel)
 

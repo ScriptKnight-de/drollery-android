@@ -106,6 +106,11 @@ Some features need a newer server than the basics:
 
 The app says so when the server is too old for something you try.
 
+Two safeguards need a server newer than 0.30.1. With one, a soundboard that was changed somewhere else in the meantime is
+not overwritten: the app says so and shows it as it is now. And title, tags and people travel with the file itself, so they
+are not lost when the answer to an upload is. Older servers work as before. Before 0.29 a deleted item cannot be brought
+back, and the app says that when it asks.
+
 ## Set it up
 
 1. Download the APK from the releases page ([GitHub](https://github.com/ScriptKnight-de/drollery-android/releases)) and install it (Android 8 or newer). An update installs over the old version and keeps your settings.
@@ -120,9 +125,9 @@ What the app may do follows the role of the key's owner: with a viewer's key you
 ## Privacy
 
 The app talks to your Drollery server. When you share a web page into it, your phone also loads that page and its pictures,
-so you can choose from them. No analytics, no accounts with anyone. The address and key are
-kept in the app's private storage, which is left out of Android backups. Its permissions are internet access, and what
-playing sound with the screen off needs (a foreground service and keeping the phone awake meanwhile).
+so you can choose from them. No analytics, no accounts with anyone. The address and key are kept in the app's private
+storage, which is left out of backups and phone-to-phone transfers. [PRIVACY.md](PRIVACY.md) ([Deutsch](PRIVACY.de.md)) says it in full, also about
+the AI steps and permissions; the app shows it under *Settings*.
 
 ## Build
 
@@ -153,7 +158,8 @@ app/    Jetpack Compose
 ```
 
 MIT licensed, see [LICENSE](LICENSE). The fonts are under the SIL Open Font License:
-[Almendra](licenses/Almendra-OFL.txt) and [Pixelify Sans](licenses/PixelifySans-OFL.txt).
+[Almendra](licenses/Almendra-OFL.txt) and [Pixelify Sans](licenses/PixelifySans-OFL.txt). The libraries in the app and their
+licences are listed in [licenses/THIRD-PARTY.txt](licenses/THIRD-PARTY.txt).
 
 ---
 

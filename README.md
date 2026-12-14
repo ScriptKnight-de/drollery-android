@@ -59,6 +59,8 @@ web app.
   gender, link, picture), edit them later, and add them to items. People show with a small portrait wherever they appear.
 - **Several at once:** press and hold a card to start picking, tap more cards, then tag them, add or remove people, start
   the AI steps or delete them. A delete can be undone for a minute.
+- **Jobs**, in the same menu, lists what your server is working on. Cancel a waiting job or a long one that is running,
+  run a failed one again or take it off the list, one by one or all failed ones at once.
 - **Tasks** on an item's page start tagging and describing, transcribing, or the online search of an album's or movie's
   details.
 
@@ -103,6 +105,7 @@ Some features need a newer server than the basics:
 | Editing people | 0.29.2 |
 | The list of open links, with the song a link is for | 0.29.3 |
 | Cut, card image, making albums and movies | 0.30 |
+| Cancelling and deleting jobs (the list and running a failed one again work before) | 0.33 |
 
 The app says so when the server is too old for something you try.
 

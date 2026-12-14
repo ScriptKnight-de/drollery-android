@@ -35,6 +35,18 @@ data class Track(val id: Int, val position: Int, val title: String, val duration
 
 data class Album(val artist: String, val audiobook: Boolean, val tracks: List<Track>)
 
+/**
+ * One background job of the server. [status] is queued, running, done or failed; times are seconds since 1970.
+ * [label] is the link being downloaded or the title of the item it works on.
+ */
+data class Job(
+    val id: Int, val type: String, val itemId: Int?, val label: String, val status: String, val attempts: Int, val error: String,
+    val created: Double, val started: Double?, val updated: Double, val cancellable: Boolean,
+)
+
+/** [canEdit] says whether this key may act on jobs; null on a server that can only run a failed job again. */
+data class Jobs(val jobs: List<Job>, val canEdit: Boolean?)
+
 /** A soundboard in the list: its name and how many sounds it holds. */
 data class Board(val id: Int, val name: String, val count: Int)
 
@@ -87,6 +99,24 @@ internal fun JSONArray?.strings(): List<String> = if (this == null) emptyList() 
 private fun JSONObject.text(name: String): String = if (isNull(name)) "" else optString(name)
 private fun JSONObject.textOrNull(name: String): String? = text(name).ifEmpty { null }
 private fun JSONObject.intOrNull(name: String): Int? = if (isNull(name)) null else optInt(name)
+
+internal fun jobs(o: JSONObject): Jobs {
+    val list = o.getJSONArray("jobs")
+    return Jobs(
+        (0 until list.length()).map {
+            list.getJSONObject(it).let { j ->
+                // an older server sends no label: of a download it can be told from the job itself
+                val label = j.text("label").ifEmpty { runCatching { JSONObject(j.text("payload")).optString("url") }.getOrDefault("") }
+                Job(
+                    j.getInt("id"), j.getString("type"), j.intOrNull("item_id"), label, j.getString("status"), j.optInt("attempts"), j.text("error"),
+                    j.optDouble("created_at", 0.0), if (j.isNull("started_at")) null else j.optDouble("started_at"), j.optDouble("updated_at", 0.0),
+                    j.optBoolean("cancellable"),
+                )
+            }
+        },
+        if (o.has("can_edit")) o.getBoolean("can_edit") else null,
+    )
+}
 
 internal fun album(o: JSONObject): Album {
     val list = o.getJSONArray("tracks")

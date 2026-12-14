@@ -53,6 +53,7 @@ import de.scriptknight.drollery.ui.BoardScreen
 import de.scriptknight.drollery.ui.BoardsScreen
 import de.scriptknight.drollery.ui.DetailScreen
 import de.scriptknight.drollery.ui.DrolleryTheme
+import de.scriptknight.drollery.ui.JobsScreen
 import de.scriptknight.drollery.ui.LibraryModel
 import de.scriptknight.drollery.ui.LibraryScreen
 import de.scriptknight.drollery.ui.PeopleScreen
@@ -73,6 +74,7 @@ private const val LIBRARY = 0
 private const val SETTINGS = -1
 private const val BOARDS = -2
 private const val PEOPLE = -3
+private const val JOBS = -4
 
 @Composable
 private fun Root() {
@@ -83,6 +85,7 @@ private fun Root() {
     var screen by rememberSaveable { mutableStateOf(LIBRARY) }            // LIBRARY, SETTINGS, or the id of the open item
     var adding by rememberSaveable { mutableStateOf(false) }
     var board by rememberSaveable { mutableStateOf(0) }                    // the open soundboard; 0 = the list of them
+    var fromJobs by rememberSaveable { mutableStateOf(false) }             // the open item was reached from the jobs
 
     val api = if (connected) context.drollery.api else null
     if (api == null) {
@@ -102,23 +105,25 @@ private fun Root() {
         if (uris.isNotEmpty()) clip.launch(shareIntent(context, uris))
     }
 
-    BackHandler(enabled = screen != LIBRARY) { if (screen == BOARDS && board != 0) board = 0 else screen = LIBRARY }
+    fun closeItem() { screen = if (fromJobs) JOBS else LIBRARY; fromJobs = false }
+    BackHandler(enabled = screen != LIBRARY) { if (screen == BOARDS && board != 0) board = 0 else if (screen > 0) closeItem() else screen = LIBRARY }
     when (screen) {
         LIBRARY -> LibraryScreen(
             library, api::absolute, { context.explain(it) },
             onOpen = { screen = it.id }, onAdd = { adding = true }, onSettings = { screen = SETTINGS },
-            onBoards = { board = 0; screen = BOARDS }, onPeople = { screen = PEOPLE }, grid = grid,
+            onBoards = { board = 0; screen = BOARDS }, onPeople = { screen = PEOPLE }, onJobs = { screen = JOBS }, grid = grid,
         )
         BOARDS -> if (board == 0) BoardsScreen(api, onBack = { screen = LIBRARY }, onOpen = { board = it })
         else BoardScreen(api, board, onBack = { board = 0 })
         PEOPLE -> PeopleScreen(api, onBack = { screen = LIBRARY })
+        JOBS -> JobsScreen(api, onBack = { screen = LIBRARY }, onOpen = { fromJobs = true; screen = it })
         SETTINGS -> SettingsScreen(
             onBack = { screen = LIBRARY },
             onConnected = { screen = LIBRARY },
             onDisconnected = { library.forget(); connected = false },
         )
         else -> DetailScreen(
-            screen, api, onBack = { screen = LIBRARY }, onChanged = { library.reload() },
+            screen, api, onBack = ::closeItem, onChanged = { library.reload() },
             known = library.items.firstOrNull { it.id == screen },
             onDeleted = { title, undo -> if (undo != null) library.notice = Notice(context.getString(R.string.item_deleted, title), undo) },
         )

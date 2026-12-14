@@ -42,6 +42,34 @@ class DrolleryTest {
         other.shutdown()
     }
 
+    @Test fun `jobs are read and acted on`() {
+        answer("""{"can_edit":true,"jobs":[{"id":3,"type":"fetch","item_id":null,"payload":"{}","status":"running","attempts":1,"error":"",
+            "created_at":10.0,"started_at":11.0,"updated_at":12.0,"label":"https://example.org/v","cancellable":true}]}""")
+        val list = api.jobs()
+        assertEquals(true, list.canEdit)
+        assertEquals(Job(3, "fetch", null, "https://example.org/v", "running", 1, "", 10.0, 11.0, 12.0, true), list.jobs.single())
+        assertEquals("/api/v1/jobs?limit=100", server.takeRequest().path)
+        for ((call, expected) in listOf<Pair<() -> Unit, String>>(
+            { api.retryJob(3) } to "POST /api/v1/jobs/3/retry", { api.cancelJob(3) } to "POST /api/v1/jobs/3/cancel",
+            { api.deleteJob(3) } to "DELETE /api/v1/jobs/3", { api.retryFailedJobs() } to "POST /api/v1/jobs/retry-failed",
+            { api.deleteFailedJobs() } to "POST /api/v1/jobs/delete-failed",
+        )) {
+            answer("", 204)
+            call()
+            val sent = server.takeRequest()
+            assertEquals(expected, "${sent.method} ${sent.path}")
+        }
+    }
+
+    @Test fun `an older server's jobs say less`() {
+        answer("""{"jobs":[{"id":2,"type":"fetch","item_id":null,"payload":"{\"url\":\"https://example.org/a\"}","status":"failed",
+            "attempts":3,"error":"Cancelled","created_at":1.0,"updated_at":2.0}]}""")
+        val list = api.jobs()
+        assertNull(list.canEdit)
+        assertEquals("https://example.org/a", list.jobs.single().label)
+        assertNull(list.jobs.single().started)
+    }
+
     @Test fun `several items are changed in one call, and a delete can be undone`() {
         answer("""{"done":2,"gone":1,"undo":null}""")
         val r = api.bulk(listOf(1, 2, 3), "tag_add", tags = listOf("cats"))

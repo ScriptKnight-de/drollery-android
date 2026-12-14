@@ -217,6 +217,34 @@ class Drollery(val base: String, private val key: String, client: OkHttpClient =
         null
     }
 
+    /** The newest background jobs, as the Jobs page of the web app lists them. */
+    fun jobs(limit: Int = 100): Jobs = parsed(call(request("/api/v1/jobs?limit=$limit").build())) { jobs(JSONObject(it)) }
+
+    /** Run one failed job again. */
+    fun retryJob(id: Int) {
+        call(request("/api/v1/jobs/$id/retry").post(nothing()).build())
+    }
+
+    /** Stop a queued job, or a running one that can be stopped: it ends up as failed. */
+    fun cancelJob(id: Int) {
+        call(request("/api/v1/jobs/$id/cancel").post(nothing()).build())
+    }
+
+    /** Take one failed job off the list. No item is touched. */
+    fun deleteJob(id: Int) {
+        call(request("/api/v1/jobs/$id").delete().build())
+    }
+
+    fun retryFailedJobs() {
+        call(request("/api/v1/jobs/retry-failed").post(nothing()).build())
+    }
+
+    fun deleteFailedJobs() {
+        call(request("/api/v1/jobs/delete-failed").post(nothing()).build())
+    }
+
+    private fun nothing() = "{}".toRequestBody("application/json".toMediaType())
+
     fun tags(query: String = "", limit: Int = 12): List<String> {
         val url = "$base/api/v1/tags".toHttpUrl().newBuilder().addQueryParameter("q", query).addQueryParameter("limit", limit.toString()).build()
         return parsed(call(Request.Builder().url(url).build())) { text ->

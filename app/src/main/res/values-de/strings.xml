@@ -284,4 +284,26 @@
     <string name="privacy">Datenschutz</string>
     <string name="licences">Lizenzen</string>
     <string name="privacy_file">PRIVACY.de.md</string>
+    <string name="jobs">Aufgaben</string>
+    <string name="jobs_none">Die Schreiber haben nichts zu tun</string>
+    <string name="jobs_none_hint">Hintergrundaufgaben erscheinen hier, wenn du Links hinzufügst oder KI aktivierst</string>
+    <string name="jobs_old_server">Mit diesem Server kann die App nur fehlgeschlagene Aufgaben wiederholen. Zum Abbrechen und Löschen braucht es einen neueren Drollery-Server.</string>
+    <string name="jobs_retry_failed">Fehlgeschlagene wiederholen</string>
+    <string name="jobs_delete_failed">Fehlgeschlagene löschen</string>
+    <string name="jobs_delete_failed_sure">Alle fehlgeschlagenen Aufgaben aus der Liste entfernen? Nichts wird wiederholt und kein Eintrag gelöscht.</string>
+    <string name="job_retry">Wiederholen</string>
+    <string name="job_fetch">Herunterladen</string>
+    <string name="job_convert">Umwandeln</string>
+    <string name="job_trim">Schneiden</string>
+    <string name="job_transcribe">Transkribieren</string>
+    <string name="job_transcribe_track">Titel transkribieren</string>
+    <string name="job_describe">Beschreiben</string>
+    <string name="job_queued">wartet</string>
+    <string name="job_running">läuft</string>
+    <string name="job_done">fertig</string>
+    <string name="job_failed">fehlgeschlagen</string>
+    <string name="job_added">Hinzugefügt %1$s</string>
+    <string name="job_started">Begonnen %1$s</string>
+    <string name="job_finished">Beendet %1$s</string>
+    <string name="job_cancelled">Abgebrochen</string>
 </resources>

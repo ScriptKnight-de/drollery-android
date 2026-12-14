@@ -285,4 +285,26 @@
     <string name="privacy">Privacy</string>
     <string name="licences">Licences</string>
     <string name="privacy_file">PRIVACY.md</string>
+    <string name="jobs">Jobs</string>
+    <string name="jobs_none">The scribes are idle</string>
+    <string name="jobs_none_hint">Background jobs appear here when you add links or enable AI</string>
+    <string name="jobs_old_server">This server only lets the app run a failed job again. Cancelling and deleting need a newer Drollery server.</string>
+    <string name="jobs_retry_failed">Retry failed</string>
+    <string name="jobs_delete_failed">Delete failed</string>
+    <string name="jobs_delete_failed_sure">Remove every failed job from this list? Nothing is retried and no item is deleted.</string>
+    <string name="job_retry">Retry</string>
+    <string name="job_fetch">Download</string>
+    <string name="job_convert">Convert</string>
+    <string name="job_trim">Cut</string>
+    <string name="job_transcribe">Transcribe</string>
+    <string name="job_transcribe_track">Transcribe track</string>
+    <string name="job_describe">Describe</string>
+    <string name="job_queued">queued</string>
+    <string name="job_running">running</string>
+    <string name="job_done">done</string>
+    <string name="job_failed">failed</string>
+    <string name="job_added">Added %1$s</string>
+    <string name="job_started">Started %1$s</string>
+    <string name="job_finished">Finished %1$s</string>
+    <string name="job_cancelled">Cancelled</string>
 </resources>

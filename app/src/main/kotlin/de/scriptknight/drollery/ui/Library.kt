@@ -187,6 +187,7 @@ fun LibraryScreen(
     onSettings: () -> Unit,
     onBoards: () -> Unit,
     onPeople: () -> Unit = {},
+    onJobs: () -> Unit = {},
     grid: LazyGridState = rememberLazyGridState(),
 ) {
     val palette = LocalPalette.current
@@ -226,6 +227,7 @@ fun LibraryScreen(
                     DropdownMenu(menu, { menu = false }) {
                         DropdownMenuItem({ Text(stringResource(R.string.soundboards)) }, onClick = { menu = false; onBoards() })
                         DropdownMenuItem({ Text(stringResource(R.string.people)) }, onClick = { menu = false; onPeople() })
+                        DropdownMenuItem({ Text(stringResource(R.string.jobs)) }, onClick = { menu = false; onJobs() })
                     }
                 }
                 IconButton(onClick = { model.reload() }) { Icon(Icons.Filled.Refresh, stringResource(R.string.refresh)) }

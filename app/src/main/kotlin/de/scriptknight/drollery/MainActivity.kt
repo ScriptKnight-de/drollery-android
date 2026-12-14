@@ -10,23 +10,14 @@ import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import de.scriptknight.drollery.ui.LocalPalette
 import de.scriptknight.drollery.ui.PrimaryButton
-import de.scriptknight.drollery.ui.sticker
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -59,6 +50,7 @@ import de.scriptknight.drollery.ui.LibraryScreen
 import de.scriptknight.drollery.ui.PeopleScreen
 import de.scriptknight.drollery.ui.SettingsScreen
 import de.scriptknight.drollery.ui.SetupScreen
+import de.scriptknight.drollery.ui.Way
 import java.io.File
 
 class MainActivity : ComponentActivity() {
@@ -184,24 +176,6 @@ private fun AddDialog(onDismiss: () -> Unit, onFiles: (List<Uri>) -> Unit, onTex
                 Way(R.drawable.ic_folder, R.string.choose_files, R.string.choose_files_hint) { pick.launch(arrayOf("image/*", "video/*", "audio/*")) }
                 Way(R.drawable.ic_camera, R.string.take_photo, R.string.take_photo_hint, ::takePhoto)
             }
-        }
-    }
-}
-
-/** One way of clipping: a picture of it, its name and what it does. */
-@Composable
-private fun Way(icon: Int, title: Int, hint: Int, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().sticker().clickable(onClick = onClick).padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Icon(
-            painterResource(icon), null,
-            Modifier.size(44.dp).background(LocalPalette.current.accent, CircleShape).padding(10.dp), tint = LocalPalette.current.onAccent,
-        )
-        Column {
-            Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

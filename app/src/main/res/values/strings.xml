@@ -307,4 +307,7 @@
     <string name="job_started">Started %1$s</string>
     <string name="job_finished">Finished %1$s</string>
     <string name="job_cancelled">Cancelled</string>
+    <string name="soundboards_hint">Your sounds, one tap away</string>
+    <string name="people_hint">Who is in your pictures and clips</string>
+    <string name="jobs_hint">What your server is working on</string>
 </resources>

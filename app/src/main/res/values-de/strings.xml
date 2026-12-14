@@ -306,4 +306,7 @@
     <string name="job_started">Begonnen %1$s</string>
     <string name="job_finished">Beendet %1$s</string>
     <string name="job_cancelled">Abgebrochen</string>
+    <string name="soundboards_hint">Deine Klänge, nur einen Fingertipp entfernt</string>
+    <string name="people_hint">Wer auf deinen Bildern und Clips ist</string>
+    <string name="jobs_hint">Woran dein Server gerade arbeitet</string>
 </resources>

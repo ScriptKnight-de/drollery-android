@@ -9,8 +9,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshContainer
@@ -223,11 +221,7 @@ fun LibraryScreen(
             else Header("Drollery") {
                 Box {
                     IconButton(onClick = { menu = true }) { Icon(painterResource(R.drawable.ic_boards), stringResource(R.string.more)) }
-                    DropdownMenu(menu, { menu = false }) {
-                        DropdownMenuItem({ Text(stringResource(R.string.soundboards)) }, onClick = { menu = false; onBoards() })
-                        DropdownMenuItem({ Text(stringResource(R.string.people)) }, onClick = { menu = false; onPeople() })
-                        DropdownMenuItem({ Text(stringResource(R.string.jobs)) }, onClick = { menu = false; onJobs() })
-                    }
+                    if (menu) MainMenu({ menu = false }, onBoards, onPeople, onJobs)
                 }
                 IconButton(onClick = { model.reload() }) { Icon(Icons.Filled.Refresh, stringResource(R.string.refresh)) }
                 IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, stringResource(R.string.settings)) }

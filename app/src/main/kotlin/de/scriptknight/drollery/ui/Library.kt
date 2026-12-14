@@ -1,7 +1,6 @@
 package de.scriptknight.drollery.ui
 
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.text.style.LineBreak
 import androidx.activity.compose.BackHandler
@@ -223,7 +222,7 @@ fun LibraryScreen(
             ) { TextButton(onClick = { model.selectAll() }) { Text(stringResource(R.string.select_all)) } }
             else Header("Drollery") {
                 Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.more)) }
+                    IconButton(onClick = { menu = true }) { Icon(painterResource(R.drawable.ic_boards), stringResource(R.string.more)) }
                     DropdownMenu(menu, { menu = false }) {
                         DropdownMenuItem({ Text(stringResource(R.string.soundboards)) }, onClick = { menu = false; onBoards() })
                         DropdownMenuItem({ Text(stringResource(R.string.people)) }, onClick = { menu = false; onPeople() })

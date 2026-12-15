@@ -91,7 +91,7 @@ class DrolleryTest {
         assertEquals(Person(7, "Ada"), api.createPerson(" Ada "))
         assertEquals("Ada", JSONObject(server.takeRequest().body.readUtf8()).getString("name"))
         answer("""{"queued":["describe"],"busy":false}""", 202)
-        assertEquals(listOf("describe"), api.process(5, "describe"))
+        assertEquals(listOf("describe"), api.process(5, "describe").steps)
         server.takeRequest()
         answer("""{"kind":"album","candidates":[{"ref":"abc","title":"Toots","by":"Band","year":"1999","note":"deluxe"}]}""")
         assertEquals(Candidate("abc", "Toots", "Band", "1999", "deluxe"), api.candidates(5).single())

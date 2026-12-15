@@ -53,6 +53,9 @@ data class Board(val id: Int, val name: String, val count: Int)
 /** A soundboard opened: its sounds in the order chosen for them. */
 data class BoardSounds(val id: Int, val name: String, val sounds: List<Item>)
 
+/** The answer to starting an AI step: what was queued, and whether it was refused because the item already has a job. */
+data class Queued(val steps: List<String>, val busy: Boolean)
+
 data class Me(val username: String, val version: String)
 /** [picture] is the path of the person's small portrait on the server, if they have one. */
 data class Person(val id: Int, val name: String, val picture: String? = null)

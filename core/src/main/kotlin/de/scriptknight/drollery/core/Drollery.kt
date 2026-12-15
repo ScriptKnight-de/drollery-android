@@ -311,9 +311,15 @@ class Drollery(val base: String, private val key: String, client: OkHttpClient =
         call(request("/api/v1/people/$id/picture").post(form).build())
     }
 
-    /** Start an AI step by hand ("transcribe", "describe"). Returns what was queued: empty when no model is set up for it. */
-    fun process(id: Int, step: String): List<String> =
-        parsed(newer(request("/api/v1/items/$id/process").post(JSONObject().put("step", step).json()).build())) { JSONObject(it).getJSONArray("queued").strings() }
+    /** Start an AI step by hand ("transcribe", "describe"). Nothing is queued while a job of the item is waiting or running. */
+    fun process(id: Int, step: String): Queued =
+        parsed(newer(request("/api/v1/items/$id/process").post(JSONObject().put("step", step).json()).build())) {
+            JSONObject(it).let { o -> Queued(o.getJSONArray("queued").strings(), o.optBoolean("busy")) }
+        }
+
+    /** Has this track of an album been transcribed already? */
+    fun transcribed(id: Int, track: Int): Boolean =
+        parsed(call(request("/albums/$id/track/$track/transcript").build())) { JSONObject(it).getBoolean("done") }
 
     /** Online matches for an album or movie; [q] empty searches for its own title. */
     fun candidates(id: Int, q: String = ""): List<Candidate> {

@@ -17,7 +17,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.rememberDatePickerState
@@ -55,6 +54,7 @@ import de.scriptknight.drollery.R
 import de.scriptknight.drollery.core.Candidate
 import de.scriptknight.drollery.core.Drollery
 import de.scriptknight.drollery.core.Item
+import de.scriptknight.drollery.core.Queued
 import de.scriptknight.drollery.core.Person
 import de.scriptknight.drollery.core.ShareLink
 import de.scriptknight.drollery.core.parseTags
@@ -270,6 +270,18 @@ private fun Group(title: Int) {
     Text(stringResource(title), style = MaterialTheme.typography.titleSmall)
 }
 
+/** What to say after asking for an AI step. The server only says that nothing was queued; the reason is worked out here. */
+internal fun whyNothing(api: Drollery, item: Item, step: String, answer: Queued): Int = when {
+    answer.steps.isNotEmpty() -> R.string.queued
+    answer.busy -> R.string.nothing_busy
+    step != "transcribe" -> R.string.nothing_no_model
+    item.kind == "video" -> R.string.nothing_no_sound
+    item.kind == "album" && runCatching {
+        api.album(item.id)?.tracks.orEmpty().let { tracks -> tracks.isNotEmpty() && tracks.all { api.transcribed(item.id, it.id) } }
+    }.getOrDefault(false) -> R.string.nothing_all_done
+    else -> R.string.nothing_no_model
+}
+
 /** Ask the server to run an AI step on one item. */
 @Composable
 fun TaskButtons(api: Drollery, item: Item, onMessage: (String) -> Unit, onFailure: (Throwable) -> Unit, onLookup: () -> Unit) {
@@ -280,8 +292,8 @@ fun TaskButtons(api: Drollery, item: Item, onMessage: (String) -> Unit, onFailur
         if (starting) return
         starting = true
         scope.launch {
-            runCatching { withContext(Dispatchers.IO) { api.process(item.id, step) } }
-                .onSuccess { onMessage(context.getString(if (it.isEmpty()) R.string.nothing_queued else R.string.queued)) }
+            runCatching { withContext(Dispatchers.IO) { api.process(item.id, step).let { it to whyNothing(api, item, step, it) } } }
+                .onSuccess { (_, why) -> onMessage(context.getString(why)) }
                 .onFailure(onFailure)
             starting = false
         }
@@ -318,7 +330,7 @@ fun LookupDialog(api: Drollery, item: Item, onClose: (changed: Boolean) -> Unit,
         working = false
     }
     LaunchedEffect(Unit) { search() }
-    AlertDialog(
+    StickerDialog(
         onDismissRequest = { onClose(false) },
         title = { Text(stringResource(R.string.task_lookup)) },
         text = {
@@ -349,7 +361,7 @@ fun LookupDialog(api: Drollery, item: Item, onClose: (changed: Boolean) -> Unit,
         },
         confirmButton = {
             val pick = chosen
-            if (pick != null) TextButton(enabled = take.isNotEmpty() && !working, onClick = {
+            if (pick != null) SecondaryButton(enabled = take.isNotEmpty() && !working, onClick = {
                 scope.launch {
                     working = true; problem = ""
                     runCatching { withContext(Dispatchers.IO) { api.takeOver(item.id, pick.ref, take.toList()) } }
@@ -357,9 +369,9 @@ fun LookupDialog(api: Drollery, item: Item, onClose: (changed: Boolean) -> Unit,
                     working = false
                 }
             }) { Text(stringResource(R.string.take_over_button)) }
-            else TextButton(onClick = { search() }) { Text(stringResource(R.string.search)) }
+            else SecondaryButton(onClick = { search() }) { Text(stringResource(R.string.search)) }
         },
-        dismissButton = { TextButton(onClick = { if (chosen != null) chosen = null else onClose(false) }) { Text(stringResource(if (chosen != null) R.string.back else R.string.cancel)) } },
+        dismissButton = { SecondaryButton(onClick = { if (chosen != null) chosen = null else onClose(false) }) { Text(stringResource(if (chosen != null) R.string.back else R.string.cancel)) } },
     )
 }
 
@@ -413,43 +425,43 @@ fun SelectionBar(model: LibraryModel, explain: (Throwable) -> String, modifier: 
     val close = { pick = Pick.NONE; tags = emptyList(); people = emptyList() }
     when (pick) {
         Pick.NONE -> {}
-        Pick.TAGS -> AlertDialog(
+        Pick.TAGS -> StickerDialog(
             onDismissRequest = close, title = { Text(stringResource(R.string.bulk_tags)) },
             text = { Column(Modifier.verticalScroll(rememberScrollState())) { TagField(tags, { tags = it }, api) } },
-            confirmButton = { TextButton(enabled = tags.isNotEmpty() && !busy, onClick = { run("tag_add") }) { Text(stringResource(R.string.add_to_selected, n)) } },
+            confirmButton = { SecondaryButton(enabled = tags.isNotEmpty() && !busy, onClick = { run("tag_add") }) { Text(stringResource(R.string.add_to_selected, n)) } },
             dismissButton = {
-                Row {
-                    TextButton(enabled = tags.isNotEmpty() && !busy, onClick = { run("tag_remove") }) { Text(stringResource(R.string.remove_from_selected, n)) }
-                    TextButton(onClick = close) { Text(stringResource(R.string.cancel)) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SecondaryButton(enabled = tags.isNotEmpty() && !busy, onClick = { run("tag_remove") }) { Text(stringResource(R.string.remove_from_selected, n)) }
+                    SecondaryButton(onClick = close) { Text(stringResource(R.string.cancel)) }
                 }
             },
         )
-        Pick.PEOPLE -> AlertDialog(
+        Pick.PEOPLE -> StickerDialog(
             onDismissRequest = close, title = { Text(stringResource(R.string.bulk_people)) },
             text = { Column(Modifier.verticalScroll(rememberScrollState())) { if (api != null) PeopleChooser(api, people, emptyList(), { people = it }, explain) } },
-            confirmButton = { TextButton(enabled = people.isNotEmpty() && !busy, onClick = { run("person_add") }) { Text(stringResource(R.string.add_to_selected, n)) } },
+            confirmButton = { SecondaryButton(enabled = people.isNotEmpty() && !busy, onClick = { run("person_add") }) { Text(stringResource(R.string.add_to_selected, n)) } },
             dismissButton = {
-                Row {
-                    TextButton(enabled = people.isNotEmpty() && !busy, onClick = { run("person_remove") }) { Text(stringResource(R.string.remove_from_selected, n)) }
-                    TextButton(onClick = close) { Text(stringResource(R.string.cancel)) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SecondaryButton(enabled = people.isNotEmpty() && !busy, onClick = { run("person_remove") }) { Text(stringResource(R.string.remove_from_selected, n)) }
+                    SecondaryButton(onClick = close) { Text(stringResource(R.string.cancel)) }
                 }
             },
         )
-        Pick.TASKS -> AlertDialog(
+        Pick.TASKS -> StickerDialog(
             onDismissRequest = close, title = { Text(stringResource(R.string.bulk_tasks)) },
             text = {
-                Column {
-                    TextButton(onClick = { run("ai", "describe") }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.task_describe)) }
-                    TextButton(onClick = { run("ai", "transcribe") }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.task_transcribe)) }
-                    TextButton(onClick = { run("ai") }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.describe_both)) }
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SecondaryButton(onClick = { run("ai", "describe") }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.task_describe)) }
+                    SecondaryButton(onClick = { run("ai", "transcribe") }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.task_transcribe)) }
+                    SecondaryButton(onClick = { run("ai") }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.describe_both)) }
                 }
             },
-            confirmButton = { TextButton(onClick = close) { Text(stringResource(R.string.cancel)) } },
+            confirmButton = { SecondaryButton(onClick = close) { Text(stringResource(R.string.cancel)) } },
         )
-        Pick.DELETE -> AlertDialog(
+        Pick.DELETE -> StickerDialog(
             onDismissRequest = close, text = { Text(stringResource(R.string.delete_selected_ask, n)) },
-            confirmButton = { TextButton(enabled = !busy, onClick = { run("delete") }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton(onClick = close) { Text(stringResource(R.string.cancel)) } },
+            confirmButton = { SecondaryButton(enabled = !busy, onClick = { run("delete") }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { SecondaryButton(onClick = close) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
@@ -509,18 +521,18 @@ fun SharedLinks(api: Drollery, itemId: Int, refresh: Int, explain: (Throwable) -
         }
     }
     ask?.let { link ->
-        AlertDialog(
+        StickerDialog(
             onDismissRequest = { ask = null },
             text = { Text(stringResource(R.string.revoke_ask, link.trackTitle ?: stringResource(R.string.whole_item))) },
             confirmButton = {
-                TextButton(onClick = {
+                SecondaryButton(onClick = {
                     ask = null
                     scope.launch {
                         runCatching { withContext(Dispatchers.IO) { api.revoke(link.id) } }.onSuccess { problem = ""; again++ }.onFailure { problem = explain(it) }
                     }
                 }) { Text(stringResource(R.string.revoke), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { ask = null }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { SecondaryButton(onClick = { ask = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }

@@ -10,8 +10,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import android.content.Intent
 import android.content.ComponentName
 import android.net.Uri
+import android.os.Bundle
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -80,14 +83,22 @@ internal fun rememberRemote(): Player? {
 }
 
 /** What the service is playing right now. [playing] is true from the tap on, also while the sound is still loading. */
-internal data class Now(val queue: List<String>, val index: Int, val playing: Boolean) {
+internal data class Now(
+    val queue: List<String>, val index: Int, val playing: Boolean,
+    val title: String = "", val item: Int = 0, val loaded: Boolean = false,          // loaded: there is something to carry on with
+) {
     val current get() = queue.getOrNull(index)
 }
 
 private fun Player.now() = Now(
     (0 until mediaItemCount).map { getMediaItemAt(it).mediaId }, currentMediaItemIndex,
     playWhenReady && playbackState != Player.STATE_ENDED,
+    currentMediaItem?.mediaMetadata?.title?.toString().orEmpty(), currentMediaItem?.mediaMetadata?.extras?.getInt(ITEM) ?: 0,
+    mediaItemCount > 0 && playbackState != Player.STATE_ENDED && playbackState != Player.STATE_IDLE,
 )
+
+/** Under this name the id of the item travels with what is played. */
+private const val ITEM = "item"
 
 @Composable
 internal fun watch(player: Player?): Now {
@@ -104,12 +115,12 @@ internal fun watch(player: Player?): Now {
     return now
 }
 
-private fun mediaItem(url: String, title: String, artist: String, album: String, cover: String?) = MediaItem.Builder()
+private fun mediaItem(item: Int, url: String, title: String, artist: String, album: String, cover: String?) = MediaItem.Builder()
     .setMediaId(url)
     .setUri(url)
     .setMediaMetadata(
         MediaMetadata.Builder().setTitle(title).setArtist(artist.ifEmpty { null }).setAlbumTitle(album.ifEmpty { null })
-            .setArtworkUri(cover?.let { Uri.parse(it) }).build(),
+            .setArtworkUri(cover?.let { Uri.parse(it) }).setExtras(Bundle().apply { putInt(ITEM, item) }).build(),
     )
     .build()
 
@@ -138,9 +149,9 @@ private fun NowControls(player: Player?, mine: Boolean, onPlay: () -> Unit) {
 }
 
 /** The play button of a sound's card in the library: starts it, pauses it, or carries on with it. */
-internal fun Player.playOrPause(url: String, title: String, cover: String?) {
+internal fun Player.playOrPause(item: Int, url: String, title: String, cover: String?) {
     if (currentMediaItem?.mediaId != url) {
-        start(listOf(mediaItem(url, title, "", "", cover)), 0)
+        start(listOf(mediaItem(item, url, title, "", "", cover)), 0)
     } else if (playWhenReady && playbackState != Player.STATE_ENDED) {
         pause()
     } else {
@@ -157,7 +168,7 @@ fun Sound(api: Drollery, item: Item) {
     val now = watch(player)
     val progress = rememberProgress(player)
     val palette = LocalPalette.current
-    val entry = remember(item) { mediaItem(url, item.title, "", "", item.cardUrl?.let(api::absolute)) }
+    val entry = remember(item) { mediaItem(item.id, url, item.title, "", "", item.cardUrl?.let(api::absolute)) }
     val mine = now.queue == listOf(url)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(
@@ -168,7 +179,7 @@ fun Sound(api: Drollery, item: Item) {
                 item.id, playing = mine && now.playing, loaded = mine, progress = progress, accent = palette.accent,
                 label = stringResource(if (mine && now.playing) R.string.pause_named else R.string.play_named, item.title),
                 modifier = Modifier.fillMaxWidth(0.62f).widthIn(max = 240.dp),
-            ) { player?.playOrPause(url, item.title, item.cardUrl?.let(api::absolute)) }
+            ) { player?.playOrPause(item.id, url, item.title, item.cardUrl?.let(api::absolute)) }
         }
         if (player != null && mine) VideoControls(player, fullscreen = false, onFullscreen = null)      // jump around in it; the ring shows how far it is
     }
@@ -202,7 +213,7 @@ fun AlbumTracks(api: Drollery, item: Item, onShared: () -> Unit = {}) {
     if (found.tracks.isEmpty()) return
 
     val queue = remember(found) {
-        found.tracks.map { mediaItem(api.absolute(it.url), it.title, found.artist, item.title, item.cardUrl?.let(api::absolute)) }
+        found.tracks.map { mediaItem(item.id, api.absolute(it.url), it.title, found.artist, item.title, item.cardUrl?.let(api::absolute)) }
     }
     val player = rememberRemote()
     val now = watch(player)
@@ -241,12 +252,12 @@ fun AlbumTracks(api: Drollery, item: Item, onShared: () -> Unit = {}) {
     }
 
     sharing?.let { track ->
-        androidx.compose.material3.AlertDialog(
+        StickerDialog(
             onDismissRequest = { if (!working) sharing = null },
             title = { Text(track.title) },
             text = {
-                Column {
-                    TextButton(enabled = !working, modifier = Modifier.fillMaxWidth(), onClick = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SecondaryButton(enabled = !working, modifier = Modifier.fillMaxWidth(), onClick = {
                         working = true
                         scope.launch {
                             runCatching { withContext(Dispatchers.IO) { context.fetchTrackForSharing(api, track) } }
@@ -257,7 +268,7 @@ fun AlbumTracks(api: Drollery, item: Item, onShared: () -> Unit = {}) {
                     }) { Text(stringResource(if (working) R.string.preparing else R.string.send_file)) }
                     Text(stringResource(R.string.link_for), Modifier.padding(start = 12.dp, top = 8.dp), style = MaterialTheme.typography.labelLarge)
                     for ((label, seconds) in listOf(R.string.one_hour to 3600, R.string.one_day to 86400, R.string.seven_days to 7 * 86400, R.string.forever to null)) {
-                        TextButton(enabled = !working, modifier = Modifier.fillMaxWidth(), onClick = {
+                        SecondaryButton(enabled = !working, modifier = Modifier.fillMaxWidth(), onClick = {
                             working = true
                             scope.launch {
                                 runCatching { withContext(Dispatchers.IO) { api.share(item.id, seconds, track.id) } }
@@ -273,7 +284,7 @@ fun AlbumTracks(api: Drollery, item: Item, onShared: () -> Unit = {}) {
                     }
                 }
             },
-            confirmButton = { TextButton(enabled = !working, onClick = { sharing = null }) { Text(stringResource(R.string.cancel)) } },
+            confirmButton = { SecondaryButton(enabled = !working, onClick = { sharing = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }

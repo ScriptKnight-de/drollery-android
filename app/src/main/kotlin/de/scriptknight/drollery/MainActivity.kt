@@ -11,6 +11,8 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -47,6 +49,7 @@ import de.scriptknight.drollery.ui.DrolleryTheme
 import de.scriptknight.drollery.ui.JobsScreen
 import de.scriptknight.drollery.ui.LibraryModel
 import de.scriptknight.drollery.ui.LibraryScreen
+import de.scriptknight.drollery.ui.MiniPlayer
 import de.scriptknight.drollery.ui.PeopleScreen
 import de.scriptknight.drollery.ui.SettingsScreen
 import de.scriptknight.drollery.ui.SetupScreen
@@ -99,6 +102,9 @@ private fun Root() {
 
     fun closeItem() { screen = if (fromJobs) JOBS else LIBRARY; fromJobs = false }
     BackHandler(enabled = screen != LIBRARY) { if (screen == BOARDS && board != 0) board = 0 else if (screen > 0) closeItem() else screen = LIBRARY }
+    var covered by remember { mutableStateOf(false) }                      // the open item fills the whole screen
+    Column(Modifier.fillMaxSize()) {
+    Box(Modifier.weight(1f).fillMaxWidth()) {
     when (screen) {
         LIBRARY -> LibraryScreen(
             library, api::absolute, { context.explain(it) },
@@ -118,7 +124,12 @@ private fun Root() {
             screen, api, onBack = ::closeItem, onChanged = { library.reload() },
             known = library.items.firstOrNull { it.id == screen },
             onDeleted = { title, undo -> if (undo != null) library.notice = Notice(context.getString(R.string.item_deleted, title), undo) },
+            onFullscreen = { covered = it },
         )
+    }
+    }
+    // not on the page the sound comes from; on the soundboards, whose pads control single sounds, only for a whole queue
+    if (!covered) MiniPlayer(hidden = screen, queuesOnly = screen == BOARDS, onOpen = { fromJobs = false; screen = it })
     }
 
     if (adding) AddDialog(onDismiss = { adding = false }, onFiles = ::clipFiles, onText = { clip.launch(textIntent(context, it)) })

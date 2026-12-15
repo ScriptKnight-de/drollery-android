@@ -265,7 +265,13 @@ fun LibraryScreen(
                     }
                 } else if (model.items.isEmpty()) {
                     if (model.loading) items(6) { Placeholder(Modifier.aspectRatio(0.8f)) }
-                    else item(span = { GridItemSpan(maxLineSpan) }) { Panel { Text(stringResource(R.string.empty)) } }
+                    else item(span = { GridItemSpan(maxLineSpan) }) {
+                        val filtered = model.query.isNotBlank() || model.kind.isNotEmpty()
+                        Empty(
+                            stringResource(if (filtered) R.string.no_loot else R.string.treasury_empty),
+                            stringResource(if (filtered) R.string.no_loot_hint else R.string.treasury_empty_hint),
+                        )
+                    }
                 }
                 itemsIndexed(model.items, key = { _, item -> item.id }) { index, item ->
                     if (index >= model.items.size - 12) LaunchedEffect(model.items.size) { model.more() }
@@ -274,7 +280,7 @@ fun LibraryScreen(
                         item, index, absolute,
                         playing = sound != null && now.current == sound && now.playing,
                         loaded = sound != null && now.current == sound, progress = progress,
-                        onPlay = if (selecting) null else sound?.let { url -> { player?.playOrPause(url, item.title, (item.cardUrl ?: item.thumbUrl)?.let(absolute)); Unit } },
+                        onPlay = if (selecting) null else sound?.let { url -> { player?.playOrPause(item.id, url, item.title, (item.cardUrl ?: item.thumbUrl)?.let(absolute)); Unit } },
                         selecting = selecting, selected = item.id in model.selected,
                         onLongClick = { model.toggle(item.id) },
                     ) { if (selecting) model.toggle(item.id) else onOpen(item) }

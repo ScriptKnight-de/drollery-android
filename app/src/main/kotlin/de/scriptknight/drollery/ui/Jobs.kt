@@ -18,12 +18,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -105,7 +103,7 @@ fun JobsScreen(api: Drollery, onBack: () -> Unit, onOpen: (Int) -> Unit) {
                 if (problem.isEmpty()) item { Placeholder(Modifier.size(96.dp)) }
                 return@LazyColumn
             }
-            if (jobs.jobs.isEmpty()) item { Panel(heading = stringResource(R.string.jobs_none)) { Text(stringResource(R.string.jobs_none_hint)) } }
+            if (jobs.jobs.isEmpty()) item { Empty(stringResource(R.string.jobs_none), stringResource(R.string.jobs_none_hint), WIZARD) }
             if (jobs.canEdit == null && jobs.jobs.isNotEmpty()) item { Panel { Text(stringResource(R.string.jobs_old_server)) } }
             if (jobs.canEdit == true && jobs.jobs.any { it.status == "failed" }) item {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -119,11 +117,11 @@ fun JobsScreen(api: Drollery, onBack: () -> Unit, onOpen: (Int) -> Unit) {
         }
     }
 
-    if (clearing) AlertDialog(
+    if (clearing) StickerDialog(
         onDismissRequest = { clearing = false },
         text = { Text(stringResource(R.string.jobs_delete_failed_sure)) },
-        confirmButton = { TextButton(onClick = { clearing = false; act(api::deleteFailedJobs) }) { Text(stringResource(R.string.delete)) } },
-        dismissButton = { TextButton(onClick = { clearing = false }) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = { SecondaryButton(onClick = { clearing = false; act(api::deleteFailedJobs) }) { Text(stringResource(R.string.delete)) } },
+        dismissButton = { SecondaryButton(onClick = { clearing = false }) { Text(stringResource(R.string.cancel)) } },
     )
 }
 

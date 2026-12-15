@@ -43,6 +43,9 @@ Albums and audiobooks play track after track, with previous and next. Sound play
 sounds go on when you leave the app or lock the phone, with controls and cover on the lock screen, in the notification and
 on your headset. It pauses for calls and when you unplug headphones. Videos pause when you leave.
 
+While something plays, a small bar at the bottom of every other screen pauses, skips and stops it; a tap on its title
+opens where it comes from. (On the soundboards it only shows for an album: their pads control single sounds.)
+
 **Soundboards** are in the menu at the top of the library. Tap a pad to play its sound, tap again to stop. Press the pencil
 to add sounds, drag them into order, rename or delete a board; or add a sound from its own page. Boards are shared with the
 web app.

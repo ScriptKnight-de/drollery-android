@@ -32,13 +32,11 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -110,7 +108,7 @@ fun BoardsScreen(api: Drollery, onBack: () -> Unit, onOpen: (Int) -> Unit) {
                 if (problem.isEmpty()) repeat(3) { Placeholder(Modifier.height(72.dp)) }
                 return@Column
             }
-            if (found.isEmpty()) Panel { Text(stringResource(R.string.boards_none)) }
+            if (found.isEmpty()) Empty(stringResource(R.string.boards_none_title), stringResource(R.string.boards_none), WIZARD)
             for (board in found) {
                 Row(
                     Modifier.fillMaxWidth().sticker().clickable { onOpen(board.id) }.padding(16.dp),
@@ -219,9 +217,8 @@ fun BoardScreen(api: Drollery, id: Int, onBack: () -> Unit) {
                 repeat(3) { Placeholder(Modifier.height(96.dp)) }
             }
             editing -> EditBoard(api, id, name, found, ::keep, onRemoved = { sound -> removed = sound to found.indexOf(sound) }, onRenamed = { name = it }, onDeleted = onBack, onProblem = { problem = it })
-            found.isEmpty() -> Box(Modifier.padding(16.dp)) {
-                Panel {
-                    Text(stringResource(R.string.board_empty))
+            found.isEmpty() -> Box(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
+                Empty(stringResource(R.string.board_empty_title), doodle = WIZARD) {
                     PrimaryButton(onClick = { editing = true }) { Text(stringResource(R.string.add_sounds)) }
                 }
             }
@@ -232,7 +229,7 @@ fun BoardScreen(api: Drollery, id: Int, onBack: () -> Unit) {
                 items(found, key = { it.id }) { item ->
                     val url = item.url?.let(api::absolute)
                     Pad(item, playing = url != null && now.current == url && now.playing, loaded = url != null && now.current == url, progress = progress) {
-                        if (url != null) player?.hit(url, item.title, (item.cardUrl ?: item.thumbUrl)?.let(api::absolute))
+                        if (url != null) player?.hit(item.id, url, item.title, (item.cardUrl ?: item.thumbUrl)?.let(api::absolute))
                     }
                 }
             }
@@ -241,13 +238,13 @@ fun BoardScreen(api: Drollery, id: Int, onBack: () -> Unit) {
 }
 
 /** A soundboard button: a press plays the sound from its start, a press while it sounds stops it. */
-private fun Player.hit(url: String, title: String, cover: String?) {
+private fun Player.hit(item: Int, url: String, title: String, cover: String?) {
     if (currentMediaItem?.mediaId == url && playWhenReady && playbackState != Player.STATE_ENDED) {
         pause()
         seekTo(0)
     } else {
         if (currentMediaItem?.mediaId == url) seekTo(0)
-        playOrPause(url, title, cover)
+        playOrPause(item, url, title, cover)
     }
 }
 
@@ -323,18 +320,18 @@ private fun EditBoard(
         }
     }
     if (asking) {
-        AlertDialog(
+        StickerDialog(
             onDismissRequest = { asking = false },
             text = { Text(stringResource(R.string.delete_board_ask, name)) },
             confirmButton = {
-                TextButton(onClick = {
+                SecondaryButton(onClick = {
                     asking = false
                     scope.launch {
                         runCatching { withContext(Dispatchers.IO) { api.deleteBoard(id) } }.onSuccess { onDeleted() }.onFailure { onProblem(context.explain(it)) }
                     }
                 }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { asking = false }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { SecondaryButton(onClick = { asking = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
@@ -429,7 +426,7 @@ fun AddToBoard(api: Drollery, item: Item, onDone: () -> Unit) {
         }
     }
 
-    AlertDialog(
+    StickerDialog(
         onDismissRequest = onDone,
         title = { Text(stringResource(R.string.add_to_board)) },
         text = {
@@ -442,6 +439,6 @@ fun AddToBoard(api: Drollery, item: Item, onDone: () -> Unit) {
                 PrimaryButton(onClick = { put(null) }, enabled = name.isNotBlank() && !busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.create)) }
             }
         },
-        confirmButton = { TextButton(onClick = onDone) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = { SecondaryButton(onClick = onDone) { Text(stringResource(R.string.cancel)) } },
     )
 }

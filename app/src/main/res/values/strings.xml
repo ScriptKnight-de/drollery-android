@@ -27,7 +27,6 @@
     <string name="sounds">Sounds</string>
     <string name="albums">Albums</string>
     <string name="movies">Movies</string>
-    <string name="empty">Nothing here yet</string>
     <string name="retry">Try again</string>
     <string name="refresh">Refresh</string>
     <string name="add">Clip something</string>
@@ -153,13 +152,12 @@
     <string name="position">Position</string>
     <string name="soundboards">Soundboards</string>
     <string name="boards_old_server">Update Drollery on your server to use soundboards here.</string>
-    <string name="boards_none">No soundboards yet. A soundboard is your own collection of sounds, in the order you want them.</string>
+    <string name="boards_none">A soundboard is your own collection of sounds, in the order you want them.</string>
     <string name="sounds_n">Sounds: %1$d</string>
     <string name="new_board">New soundboard</string>
     <string name="board_name">Name</string>
     <string name="create">Create</string>
     <string name="done_editing">Done</string>
-    <string name="board_empty">This soundboard is empty.</string>
     <string name="add_sounds">Add sounds</string>
     <string name="stop_named">Stop %1$s</string>
     <string name="arrange_hint">Drag a sound by its handle to move it, or use the arrows.</string>
@@ -189,7 +187,6 @@
     <string name="task_transcribe">Transcribe (AI)</string>
     <string name="task_lookup">Look up details online</string>
     <string name="queued">Queued. It runs in the background.</string>
-    <string name="nothing_queued">Nothing queued: no model is set up for it, or it is already waiting</string>
     <string name="searching">Searching...</string>
     <string name="no_matches">No matches</string>
     <string name="take_over">Take over:</string>
@@ -310,4 +307,16 @@
     <string name="soundboards_hint">Your sounds, one tap away</string>
     <string name="people_hint">Who is in your pictures and clips</string>
     <string name="jobs_hint">What your server is working on</string>
+    <string name="no_loot">No loot found</string>
+    <string name="no_loot_hint">Try fewer words, or clear the filter</string>
+    <string name="treasury_empty">The treasury is empty</string>
+    <string name="treasury_empty_hint">Tap + to fill the chest</string>
+    <string name="boards_none_title">No soundboards yet</string>
+    <string name="board_empty_title">This soundboard is empty</string>
+    <string name="nothing_busy">Nothing queued: a job for this is already waiting or running. See Background jobs.</string>
+    <string name="nothing_no_model">Nothing queued: the server has no model assigned for this (Settings › AI models)</string>
+    <string name="nothing_no_sound">Nothing queued: the file has no sound, or no model is set up for it</string>
+    <string name="nothing_all_done">Every track has a transcript already</string>
+    <string name="stop_playback">Stop playback</string>
+    <string name="open_playing">Open %1$s</string>
 </resources>

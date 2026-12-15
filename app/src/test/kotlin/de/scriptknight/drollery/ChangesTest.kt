@@ -5,6 +5,8 @@ import android.content.Intent
 import androidx.media3.session.MediaSessionService
 import org.robolectric.Robolectric
 import android.os.Looper
+import de.scriptknight.drollery.core.Queued
+import de.scriptknight.drollery.ui.whyNothing
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -290,5 +292,27 @@ class ChangesTest {
         assertFalse(admitted(own = false, trusted = false, notification = false, caller = "com.other.app", sdk = 34))
         assertTrue(admitted(own = false, trusted = false, notification = false, caller = "android.media.session.MediaController", sdk = 26))
         assertFalse(admitted(own = false, trusted = false, notification = false, caller = "android.media.session.MediaController", sdk = 34))
+    }
+
+    @Test fun `when nothing is queued the reason given is the right one`() {
+        var kind = "audio"
+        var done = true
+        serve {
+            if (it.path.orEmpty().endsWith("/transcript")) json("""{"done":$done}""")
+            else if (it.path.orEmpty().endsWith("/tracks")) json("""{"artist":"","subtype":"album","tracks":[{"id":1,"position":1,"title":"a","url":"/albums/5/track/1"}]}""")
+            else json(item.replace("image", kind))
+        }
+        val api = app.api!!
+        fun why(of: String, step: String = "transcribe", busy: Boolean = false): Int {
+            kind = of
+            return whyNothing(api, api.item(5), step, Queued(emptyList(), busy))
+        }
+        assertEquals(R.string.nothing_busy, why("audio", busy = true))
+        assertEquals(R.string.nothing_no_model, why("audio"))
+        assertEquals(R.string.nothing_no_model, why("image", "describe"))
+        assertEquals(R.string.nothing_no_sound, why("video"))
+        assertEquals(R.string.nothing_all_done, why("album"))
+        done = false
+        assertEquals(R.string.nothing_no_model, why("album"))
     }
 }

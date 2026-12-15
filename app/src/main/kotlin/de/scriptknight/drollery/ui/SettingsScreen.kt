@@ -7,8 +7,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -148,7 +146,7 @@ private val LICENCES = listOf("THIRD-PARTY.txt", "Apache-2.0.txt", "jsoup-MIT.tx
 private fun TextDialog(title: Int, files: List<String>, onClose: () -> Unit) {
     val assets = LocalContext.current.assets
     val text = remember(files) { files.joinToString("\n\n----------\n\n") { assets.open(it).bufferedReader().use { r -> r.readText() } } }
-    AlertDialog(
+    StickerDialog(
         onDismissRequest = onClose,
         title = { Text(stringResource(title)) },
         text = {
@@ -156,7 +154,7 @@ private fun TextDialog(title: Int, files: List<String>, onClose: () -> Unit) {
                 if (files.all { it.endsWith(".md") }) Markdown(text) else Text(text, style = MaterialTheme.typography.bodySmall)
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.close)) } },
+        confirmButton = { SecondaryButton(onClick = onClose) { Text(stringResource(R.string.close)) } },
     )
 }
 

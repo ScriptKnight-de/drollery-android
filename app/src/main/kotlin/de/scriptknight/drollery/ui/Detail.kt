@@ -1,8 +1,6 @@
 package de.scriptknight.drollery.ui
 
 import de.scriptknight.drollery.core.canUndoDelete
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
@@ -37,7 +35,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -46,6 +43,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -76,7 +74,7 @@ private enum class Ask { NONE, LINK, EDIT, DELETE, BOARD, PEOPLE, LOOKUP, CARD, 
 @Composable
 fun DetailScreen(
     id: Int, api: Drollery, onBack: () -> Unit, onChanged: () -> Unit,
-    known: Item? = null, onDeleted: (title: String, undo: String?) -> Unit = { _, _ -> },
+    known: Item? = null, onDeleted: (title: String, undo: String?) -> Unit = { _, _ -> }, onFullscreen: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -93,6 +91,7 @@ fun DetailScreen(
     var fullscreen by rememberSaveable(id) { mutableStateOf(false) }
     var sharesChanged by remember(id) { mutableStateOf(0) }       // counts the links made here, so the list of open links reloads
     val scroll = rememberScrollState()                    // kept here, so leaving fullscreen is back at the same place
+    DisposableEffect(fullscreen) { onFullscreen(fullscreen); onDispose { onFullscreen(false) } }
 
     /** Run something that talks to the server, saying what is going on and what went wrong. */
     fun <T> work(message: String, block: () -> T, then: (T) -> Unit) {
@@ -191,20 +190,25 @@ fun DetailScreen(
                 } else {
                     PrimaryButton(enabled = busy.isEmpty(), onClick = { ask = Ask.LINK }) { Text(stringResource(R.string.share_link)) }
                 }
-                Box {
-                    SecondaryButton(onClick = { menu = true }) { Text(stringResource(R.string.more)) }
-                    DropdownMenu(menu, { menu = false }) {
-                        @Composable
-                        fun entry(label: Int, color: Color = Color.Unspecified, enabled: Boolean = true, run: () -> Unit) =
-                            DropdownMenuItem({ Text(stringResource(label), color = color) }, onClick = { menu = false; run() }, enabled = enabled)
-                        entry(R.string.edit) { ask = Ask.EDIT }
-                        if (it.kind == "audio") entry(R.string.add_to_board) { ask = Ask.BOARD }
-                        if (it.kind == "video" || it.kind == "audio") entry(R.string.cut) { ask = Ask.CUT }
-                        if (it.kind != "audio") entry(R.string.card_image) { ask = Ask.CARD }
-                        entry(R.string.open_browser) { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(api.itemPage(it.id)))) }
-                        entry(R.string.delete, MaterialTheme.colorScheme.error, enabled = busy.isEmpty()) { ask = Ask.DELETE }
-                    }
-                }
+                SecondaryButton(onClick = { menu = true }) { Text(stringResource(R.string.more)) }
+                if (menu) StickerDialog(
+                    onDismissRequest = { menu = false },
+                    title = { Text(stringResource(R.string.more)) },
+                    text = {
+                        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            @Composable
+                            fun entry(label: Int, color: Color = Color.Unspecified, enabled: Boolean = true, run: () -> Unit) =
+                                SecondaryButton(onClick = { menu = false; run() }, modifier = Modifier.fillMaxWidth(), enabled = enabled) { Text(stringResource(label), color = color) }
+                            entry(R.string.edit) { ask = Ask.EDIT }
+                            if (it.kind == "audio") entry(R.string.add_to_board) { ask = Ask.BOARD }
+                            if (it.kind == "video" || it.kind == "audio") entry(R.string.cut) { ask = Ask.CUT }
+                            if (it.kind != "audio") entry(R.string.card_image) { ask = Ask.CARD }
+                            entry(R.string.open_browser) { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(api.itemPage(it.id)))) }
+                            entry(R.string.delete, MaterialTheme.colorScheme.error, enabled = busy.isEmpty()) { ask = Ask.DELETE }
+                        }
+                    },
+                    confirmButton = { SecondaryButton(onClick = { menu = false }) { Text(stringResource(R.string.cancel)) } },
+                )
             }
 
             Panel {
@@ -262,23 +266,23 @@ fun DetailScreen(
         }, explain = { context.explain(it) })
         Ask.PEOPLE -> {
             var chosen by remember { mutableStateOf(current.people.map { p -> p.id }) }
-            AlertDialog(
+            StickerDialog(
                 onDismissRequest = { ask = Ask.NONE },
                 title = { Text(stringResource(R.string.edit_people)) },
                 text = { Column(Modifier.verticalScroll(rememberScrollState())) { PeopleChooser(api, chosen, current.people, { chosen = it }, { context.explain(it) }) } },
                 confirmButton = {
-                    TextButton(onClick = { ask = Ask.NONE; work(" ", { api.update(current.id, people = chosen) }) { item = it; onChanged() } }) { Text(stringResource(R.string.save)) }
+                    SecondaryButton(onClick = { ask = Ask.NONE; work(" ", { api.update(current.id, people = chosen) }) { item = it; onChanged() } }) { Text(stringResource(R.string.save)) }
                 },
-                dismissButton = { TextButton(onClick = { ask = Ask.NONE }) { Text(stringResource(R.string.cancel)) } },
+                dismissButton = { SecondaryButton(onClick = { ask = Ask.NONE }) { Text(stringResource(R.string.cancel)) } },
             )
         }
-        Ask.LINK -> AlertDialog(
+        Ask.LINK -> StickerDialog(
             onDismissRequest = { ask = Ask.NONE },
             title = { Text(stringResource(R.string.link_for)) },
             text = {
-                Column {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     for ((label, seconds) in listOf(R.string.one_hour to 3600, R.string.one_day to 86400, R.string.seven_days to 7 * 86400, R.string.forever to null)) {
-                        TextButton(onClick = {
+                        SecondaryButton(onClick = {
                             ask = Ask.NONE
                             work(" ", { api.share(current.id, seconds) }) { url ->
                                 sharesChanged++
@@ -288,13 +292,13 @@ fun DetailScreen(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { ask = Ask.NONE }) { Text(stringResource(R.string.cancel)) } },
+            confirmButton = { SecondaryButton(onClick = { ask = Ask.NONE }) { Text(stringResource(R.string.cancel)) } },
         )
         Ask.EDIT -> {
             var title by remember { mutableStateOf(current.title) }
             var description by remember { mutableStateOf(current.description) }
             var tags by remember { mutableStateOf(current.tags) }
-            AlertDialog(
+            StickerDialog(
                 onDismissRequest = { ask = Ask.NONE },
                 title = { Text(stringResource(R.string.edit)) },
                 text = {
@@ -305,23 +309,23 @@ fun DetailScreen(
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = {
+                    SecondaryButton(onClick = {
                         ask = Ask.NONE
                         work(" ", { api.update(current.id, title = title.trim(), description = description.trim(), tags = tags) }) { item = it; onChanged() }
                     }) { Text(stringResource(R.string.save)) }
                 },
-                dismissButton = { TextButton(onClick = { ask = Ask.NONE }) { Text(stringResource(R.string.cancel)) } },
+                dismissButton = { SecondaryButton(onClick = { ask = Ask.NONE }) { Text(stringResource(R.string.cancel)) } },
             )
         }
-        Ask.DELETE -> AlertDialog(
+        Ask.DELETE -> StickerDialog(
             onDismissRequest = { ask = Ask.NONE },
             text = { Text(stringResource(if (undoable) R.string.delete_ask else R.string.delete_ask_final, current.title)) },
             confirmButton = {
-                TextButton(onClick = { ask = Ask.NONE; work(" ", { api.deleteUndoably(current.id) }) { undo -> onDeleted(current.title, undo); onChanged(); onBack() } }) {
+                SecondaryButton(onClick = { ask = Ask.NONE; work(" ", { api.deleteUndoably(current.id) }) { undo -> onDeleted(current.title, undo); onChanged(); onBack() } }) {
                     Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { TextButton(onClick = { ask = Ask.NONE }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { SecondaryButton(onClick = { ask = Ask.NONE }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }

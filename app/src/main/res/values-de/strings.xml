@@ -26,7 +26,6 @@
     <string name="sounds">Töne</string>
     <string name="albums">Alben</string>
     <string name="movies">Filme</string>
-    <string name="empty">Noch nichts da</string>
     <string name="retry">Noch einmal</string>
     <string name="refresh">Neu laden</string>
     <string name="add">Etwas speichern</string>
@@ -152,13 +151,12 @@
     <string name="position">Position</string>
     <string name="soundboards">Soundboards</string>
     <string name="boards_old_server">Aktualisiere Drollery auf deinem Server, um hier Soundboards zu nutzen.</string>
-    <string name="boards_none">Noch keine Soundboards. Ein Soundboard ist deine eigene Sammlung von Tönen, in der Reihenfolge, die du willst.</string>
+    <string name="boards_none">Ein Soundboard ist deine eigene Sammlung von Tönen, in der Reihenfolge, die du willst.</string>
     <string name="sounds_n">Töne: %1$d</string>
     <string name="new_board">Neues Soundboard</string>
     <string name="board_name">Name</string>
     <string name="create">Erstellen</string>
     <string name="done_editing">Fertig</string>
-    <string name="board_empty">Dieses Soundboard ist leer.</string>
     <string name="add_sounds">Töne hinzufügen</string>
     <string name="stop_named">%1$s stoppen</string>
     <string name="arrange_hint">Ziehe einen Ton am Griff an eine andere Stelle oder nutze die Pfeile.</string>
@@ -188,7 +186,6 @@
     <string name="task_transcribe">Transkribieren (KI)</string>
     <string name="task_lookup">Details online suchen</string>
     <string name="queued">Eingereiht. Es läuft im Hintergrund.</string>
-    <string name="nothing_queued">Nichts eingereiht: Dafür ist kein Modell eingerichtet, oder es wartet schon</string>
     <string name="searching">Suche läuft...</string>
     <string name="no_matches">Keine Treffer</string>
     <string name="take_over">Übernehmen:</string>
@@ -309,4 +306,16 @@
     <string name="soundboards_hint">Deine Klänge, nur einen Fingertipp entfernt</string>
     <string name="people_hint">Wer auf deinen Bildern und Clips ist</string>
     <string name="jobs_hint">Woran dein Server gerade arbeitet</string>
+    <string name="no_loot">Keine Beute gefunden</string>
+    <string name="no_loot_hint">Versuch weniger Wörter oder hebe den Filter auf</string>
+    <string name="treasury_empty">Die Schatzkammer ist leer</string>
+    <string name="treasury_empty_hint">Tippe auf +, um die Truhe zu füllen</string>
+    <string name="boards_none_title">Noch keine Soundboards</string>
+    <string name="board_empty_title">Dieses Soundboard ist leer</string>
+    <string name="nothing_busy">Nichts eingereiht: Dafür wartet oder läuft schon ein Auftrag. Siehe Hintergrundaufträge.</string>
+    <string name="nothing_no_model">Nichts eingereiht: Auf dem Server ist dafür kein Modell zugewiesen (Einstellungen › KI-Modelle)</string>
+    <string name="nothing_no_sound">Nichts eingereiht: Die Datei hat keinen Ton, oder es ist kein Modell eingerichtet</string>
+    <string name="nothing_all_done">Alle Titel haben schon ein Transkript</string>
+    <string name="stop_playback">Wiedergabe beenden</string>
+    <string name="open_playing">%1$s öffnen</string>
 </resources>

@@ -230,7 +230,7 @@ class ScreensTest {
                 tap("Soundboards").performSemanticsAction(SemanticsActions.OnClick)
                 waitFor("Test board")
                 tap("Test board").performSemanticsAction(SemanticsActions.OnClick)
-                waitFor("This soundboard is empty.")
+                waitFor("This soundboard is empty")
                 tap("Add sounds").performSemanticsAction(SemanticsActions.OnClick)
                 for (sound in listOf(first, second, third)) {
                     eventually("${sound.title} is offered") { has("Add ${sound.title}") }

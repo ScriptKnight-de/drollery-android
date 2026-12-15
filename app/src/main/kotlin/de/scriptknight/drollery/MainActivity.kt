@@ -17,7 +17,9 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import de.scriptknight.drollery.ui.Floating
 import androidx.compose.ui.unit.dp
 import de.scriptknight.drollery.ui.PrimaryButton
 import androidx.activity.ComponentActivity
@@ -136,7 +138,6 @@ private fun Root() {
 }
 
 /** The ways to clip something from inside the app. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AddDialog(onDismiss: () -> Unit, onFiles: (List<Uri>) -> Unit, onText: (String) -> Unit) {
     val context = LocalContext.current
@@ -173,8 +174,8 @@ private fun AddDialog(onDismiss: () -> Unit, onFiles: (List<Uri>) -> Unit, onTex
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.background) {
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 32.dp).imePadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Floating(onDismiss) {
+        Column(Modifier.verticalScroll(rememberScrollState()).imePadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.add), style = MaterialTheme.typography.headlineSmall)
             if (typing) {
                 OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.link_or_text)) })
